@@ -1,0 +1,1510 @@
+<!doctype html>
+<html lang="ja" data-theme="auto">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<script>
+  // Apply the saved theme before first paint so the page doesn't flash
+  // the wrong colors. The main script keeps this in sync afterwards.
+  (function(){
+    try{
+      var saved = JSON.parse(localStorage.getItem("zenbu-sorotta-okaimono-v1") || "null");
+      var theme = saved && saved.theme;
+      document.documentElement.dataset.theme =
+        (theme === "light" || theme === "dark") ? theme : "auto";
+    }catch(e){ document.documentElement.dataset.theme = "auto"; }
+  })();
+</script>
+<link rel="icon" href="data:," />
+<title>全部そろった！おかいものチェックリスト</title>
+<meta name="description" content="買うものをチェックして、全部そろったら演出でお知らせする、かわいいおかいものチェックリストです。" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:light dark;
+    --bg:#fff7e6;
+    --bg-dot:#ffe9bd;
+    --card:#fffdf8;
+    --ink:#4a3520;
+    --ink-soft:#8a7156;
+    --yamabuki:#f5a800;
+    --yamabuki-soft:#ffd166;
+    --yamabuki-pale:#fff0c9;
+    --pink:#ff7d9c;
+    --pink-deep:#f2527d;
+    --pink-pale:#ffe3ec;
+    --line:#f3ddba;
+    --shadow:0 6px 0 rgba(245,168,0,.18), 0 14px 28px rgba(180,120,20,.12);
+    --danger:#d6455b;
+    --hero-bg:linear-gradient(135deg,var(--yamabuki-soft),#ffd97a 55%,var(--pink-pale));
+    --hero-border:var(--card);
+    --bar-bg:rgba(255,255,255,.65);
+    --bar-border:rgba(255,255,255,.9);
+    --on-yamabuki:#543a00;
+  }
+  /* Dark palette: used for data-theme="dark", and for "auto" when the
+     device itself is in dark mode. Keep the two blocks in sync. */
+  html[data-theme="dark"]{
+    color-scheme:dark;
+    --bg:#21142d;
+    --bg-dot:#3d2a55;
+    --card:#31203f;
+    --ink:#fff4e6;
+    --ink-soft:#dfc9ec;
+    --yamabuki:#ffb52e;
+    --yamabuki-soft:#ffd166;
+    --yamabuki-pale:#513817;
+    --pink:#ff8fab;
+    --pink-deep:#ff6f91;
+    --pink-pale:#54263f;
+    --line:#5d4272;
+    --shadow:0 6px 0 rgba(12,5,24,.35), 0 14px 30px rgba(12,5,24,.42);
+    --danger:#ff8fa3;
+    --hero-bg:linear-gradient(135deg,#7a4a12,#8a4d68 58%,#4b2a63);
+    --hero-border:var(--line);
+    --bar-bg:rgba(33,20,45,.48);
+    --bar-border:rgba(255,209,102,.5);
+    --on-yamabuki:#3a2a08;
+  }
+  html[data-theme="light"]{color-scheme:light}
+  @media (prefers-color-scheme: dark){
+    html[data-theme="auto"]{
+      --bg:#21142d;
+      --bg-dot:#3d2a55;
+      --card:#31203f;
+      --ink:#fff4e6;
+      --ink-soft:#dfc9ec;
+      --yamabuki:#ffb52e;
+      --yamabuki-soft:#ffd166;
+      --yamabuki-pale:#513817;
+      --pink:#ff8fab;
+      --pink-deep:#ff6f91;
+      --pink-pale:#54263f;
+      --line:#5d4272;
+      --shadow:0 6px 0 rgba(12,5,24,.35), 0 14px 30px rgba(12,5,24,.42);
+      --danger:#ff8fa3;
+      --hero-bg:linear-gradient(135deg,#7a4a12,#8a4d68 58%,#4b2a63);
+      --hero-border:var(--line);
+      --bar-bg:rgba(33,20,45,.48);
+      --bar-border:rgba(255,209,102,.5);
+      --on-yamabuki:#3a2a08;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    font-family:"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif;
+    background:
+      radial-gradient(var(--bg-dot) 2.2px, transparent 2.3px) 0 0/26px 26px,
+      var(--bg);
+    color:var(--ink);
+    padding-bottom:calc(104px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  button,input,textarea{font:inherit;color:inherit}
+  button{cursor:pointer}
+  .wrap{max-width:640px;margin:0 auto;padding:18px 16px 8px}
+
+  /* ---------- header / progress ---------- */
+  .hero{
+    background:var(--hero-bg);
+    border:3px solid var(--hero-border);
+    border-radius:28px;
+    box-shadow:var(--shadow);
+    padding:18px 20px 16px;
+    position:relative;
+    overflow:hidden;
+  }
+  .hero::after{
+    content:"";position:absolute;right:-26px;top:-26px;width:110px;height:110px;border-radius:50%;
+    background:rgba(255,255,255,.28);
+  }
+  .hero h1{margin:0;font-size:1.35rem;font-weight:800;letter-spacing:.02em;position:relative;z-index:1}
+  .hero .msg{margin:4px 0 14px;font-size:.92rem;font-weight:700;opacity:.85;position:relative;z-index:1;min-height:1.4em}
+  .progress-row{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
+  .bar{flex:1;height:20px;background:var(--bar-bg);border-radius:999px;border:2px solid var(--bar-border);overflow:hidden}
+  .bar-fill{
+    height:100%;width:0%;border-radius:999px;
+    background:repeating-linear-gradient(45deg,var(--pink) 0 12px,var(--pink-deep) 12px 24px);
+    transition:width .45s cubic-bezier(.34,1.4,.64,1);
+  }
+  .count{font-weight:800;font-size:1.05rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+  /* ---------- list ---------- */
+  .list-card{
+    margin-top:16px;background:var(--card);border:3px solid var(--line);
+    border-radius:26px;box-shadow:var(--shadow);padding:10px;
+  }
+  ul.items{list-style:none;margin:0;padding:0}
+  li.item{
+    display:flex;align-items:center;gap:6px;
+    padding:4px 4px 4px 8px;border-radius:18px;
+    transition:transform .18s ease;
+  }
+  li.item + li.item{border-top:2px dashed var(--line)}
+  li.item.hidden-done{display:none}
+  .grip{
+    flex:none;width:40px;height:52px;border:none;background:transparent;border-radius:12px;
+    color:var(--ink-soft);opacity:.65;display:grid;place-items:center;padding:0;
+    cursor:grab;touch-action:none;-webkit-touch-callout:none;
+    user-select:none;-webkit-user-select:none;
+  }
+  .grip svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none;pointer-events:none}
+  .grip:hover,.grip:focus-visible{opacity:1;background:var(--yamabuki-pale);color:var(--ink)}
+  .grip:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+  .grip:active{cursor:grabbing}
+  li.item.dragging{
+    background:var(--yamabuki-pale);border-top-color:transparent;
+    box-shadow:0 10px 22px rgba(180,120,20,.30);
+    position:relative;z-index:6;transition:none;
+  }
+  li.item.dragging .grip{opacity:1;color:var(--pink-deep)}
+  html.is-dragging{scroll-behavior:auto}
+  body.is-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
+  label.check{
+    flex:1;display:flex;align-items:center;gap:13px;min-height:52px;
+    cursor:pointer;padding:6px 2px;border-radius:14px;min-width:0;position:relative;
+  }
+  label.check input{
+    position:absolute;left:-2px;top:50%;transform:translateY(-50%);
+    width:44px;height:52px;margin:0;z-index:1;cursor:pointer;
+    appearance:none;-webkit-appearance:none;background:transparent;border:none;
+  }
+  .box{
+    flex:none;width:34px;height:34px;border-radius:12px;
+    border:3px solid var(--yamabuki);background:var(--yamabuki-pale);
+    display:grid;place-items:center;transition:all .18s;
+  }
+  .box svg{width:20px;height:20px;stroke:#fff;stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round;
+    stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .25s ease .03s}
+  label.check input:checked + .box{background:var(--pink);border-color:var(--pink);transform:rotate(-6deg) scale(1.06)}
+  label.check input:checked + .box svg{stroke-dashoffset:0}
+  .box.checked{background:var(--pink);border-color:var(--pink)}
+  .box.checked svg{stroke-dashoffset:0}
+  label.check input:focus-visible + .box{outline:3px solid var(--pink);outline-offset:2px}
+  .item-text{font-weight:700;font-size:1.02rem;line-height:1.35;overflow-wrap:anywhere;transition:color .15s}
+  li.item.done .item-text{color:var(--ink-soft);text-decoration:line-through;text-decoration-color:var(--pink);text-decoration-thickness:2.5px}
+  .del{
+    flex:none;width:40px;height:44px;border:none;background:transparent;border-radius:12px;
+    color:var(--ink-soft);font-size:1.25rem;font-weight:800;line-height:1;opacity:.55;
+  }
+  .del:hover,.del:focus-visible{opacity:1;color:var(--danger);background:var(--pink-pale)}
+  .empty{padding:34px 16px;text-align:center;color:var(--ink-soft);font-weight:700;line-height:1.7}
+  .empty .big{font-size:2rem;display:block;margin-bottom:6px}
+
+  /* ---------- actions ---------- */
+  .actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+  .btn{
+    flex:1;min-width:140px;min-height:50px;border-radius:18px;font-weight:800;font-size:.95rem;
+    border:3px solid var(--line);background:var(--card);color:var(--ink);
+    transition:transform .1s, background .15s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn.primary{background:var(--pink);border-color:var(--pink);color:#fff;box-shadow:0 5px 0 rgba(200,60,100,.4)}
+  .btn[aria-pressed="true"]{background:var(--yamabuki-pale);border-color:var(--yamabuki)}
+  .sub-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .link-btn{
+    flex:1;min-width:100px;min-height:44px;border:none;background:transparent;
+    font-weight:700;font-size:.88rem;color:var(--ink-soft);border-radius:14px;padding:8px 6px;
+  }
+  .link-btn:hover,.link-btn:focus-visible{background:var(--card);color:var(--ink)}
+  .note{margin:14px 6px 0;font-size:.8rem;color:var(--ink-soft);text-align:center;line-height:1.6;font-weight:500}
+
+  /* ---------- sticky add bar ---------- */
+  .add-bar{
+    position:fixed;left:0;right:0;bottom:0;z-index:20;
+    padding:10px 16px calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:linear-gradient(transparent, var(--bg) 38%);
+  }
+  .add-inner{
+    max-width:608px;margin:0 auto;display:flex;gap:10px;
+    background:var(--card);border:3px solid var(--yamabuki);border-radius:22px;
+    padding:8px;box-shadow:0 8px 24px rgba(180,120,20,.22);
+  }
+  .add-inner input{
+    flex:1;min-width:0;border:none;background:transparent;outline:none;
+    font-size:1rem;font-weight:700;padding:0 10px;min-height:48px;
+  }
+  .add-inner input::placeholder{color:var(--ink-soft);font-weight:500}
+  .add-btn{
+    flex:none;width:56px;min-height:48px;border:none;border-radius:16px;
+    background:var(--yamabuki);color:var(--on-yamabuki);font-size:1.7rem;font-weight:800;line-height:1;
+    box-shadow:0 4px 0 rgba(190,120,0,.5);transition:transform .1s;
+  }
+  .add-btn:active{transform:scale(.93)}
+
+  /* ---------- modal ---------- */
+  .overlay{
+    position:fixed;inset:0;z-index:40;background:rgba(60,35,10,.45);
+    display:none;align-items:flex-end;justify-content:center;padding:16px;
+    padding-bottom:calc(16px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .overlay.open{display:flex}
+  .sheet{
+    width:100%;max-width:560px;max-height:86dvh;overflow:auto;
+    background:var(--card);border:3px solid var(--line);border-radius:26px;
+    padding:22px 20px;box-shadow:var(--shadow);
+  }
+  .sheet h2{margin:0 0 8px;font-size:1.15rem;font-weight:800}
+  .sheet p{margin:0 0 14px;font-size:.9rem;line-height:1.7;color:var(--ink-soft);font-weight:500}
+  .sheet textarea{
+    width:100%;min-height:150px;border:2.5px solid var(--line);border-radius:16px;
+    background:var(--bg);padding:12px;font-size:.82rem;line-height:1.55;resize:vertical;
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+  }
+  .sheet .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .sheet .row .btn{min-width:110px}
+  .toast{
+    position:fixed;left:50%;bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    transform:translate(-50%,16px);z-index:50;opacity:0;pointer-events:none;
+    display:flex;align-items:center;gap:14px;width:max-content;max-width:min(92vw,560px);
+    background:var(--ink);color:var(--bg);font-weight:800;font-size:.92rem;line-height:1.45;
+    padding:10px 12px 10px 22px;border-radius:26px;transition:all .25s;
+    box-shadow:0 10px 24px rgba(0,0,0,.25);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.has-action.show{pointer-events:auto}
+  .toast-text{overflow-wrap:anywhere}
+  .toast-action{
+    flex:none;border:none;border-radius:999px;padding:9px 16px;min-height:40px;
+    background:var(--pink);color:#fff;font-weight:800;font-size:.9rem;
+    box-shadow:0 3px 0 rgba(200,60,100,.45);transition:transform .1s;
+  }
+  .toast-action:active{transform:scale(.94)}
+  .toast-action[hidden]{display:none}
+
+  /* ---------- theme switcher ---------- */
+  .theme-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin:0 2px 12px}
+  .theme-label{font-size:.82rem;font-weight:700;color:var(--ink-soft)}
+  .theme-switch{
+    display:flex;gap:2px;padding:3px;border-radius:999px;
+    background:var(--card);border:2.5px solid var(--line);
+    box-shadow:0 4px 0 rgba(245,168,0,.14);
+  }
+  .theme-btn{
+    border:none;background:transparent;border-radius:999px;min-height:36px;
+    padding:6px 15px;font-weight:800;font-size:.86rem;color:var(--ink-soft);
+    transition:background .15s,color .15s,transform .1s;
+  }
+  .theme-btn:active{transform:scale(.95)}
+  .theme-btn[aria-pressed="true"]{
+    background:var(--yamabuki);color:var(--on-yamabuki);
+    box-shadow:0 3px 0 rgba(190,120,0,.4);
+  }
+  .theme-btn:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+
+  /* ---------- item editing ---------- */
+  li.item .grip,li.item .del{width:38px}
+  .edit-btn{
+    flex:none;width:38px;height:44px;border:none;background:transparent;border-radius:12px;
+    color:var(--ink-soft);opacity:.55;display:grid;place-items:center;padding:0;
+  }
+  .edit-btn svg{width:19px;height:19px;stroke:currentColor;stroke-width:2.1;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+  .edit-btn:hover,.edit-btn:focus-visible{opacity:1;color:var(--pink-deep);background:var(--pink-pale)}
+  .edit-btn:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+  li.item.editing{background:var(--yamabuki-pale);gap:8px;padding:8px}
+  li.item.editing .box{margin-left:2px}
+  .edit-input{
+    flex:1;min-width:0;height:48px;border:2.5px solid var(--yamabuki);border-radius:14px;
+    background:var(--card);padding:0 12px;font-weight:700;font-size:1rem;outline:none;
+  }
+  .edit-input:focus{border-color:var(--pink);box-shadow:0 0 0 3px var(--pink-pale)}
+  .edit-save{
+    flex:none;height:48px;padding:0 18px;border:none;border-radius:14px;
+    background:var(--pink);color:#fff;font-weight:800;font-size:.95rem;
+    box-shadow:0 4px 0 rgba(200,60,100,.4);transition:transform .1s;
+  }
+  .edit-save:active{transform:scale(.95)}
+  .edit-cancel{
+    flex:none;width:44px;height:48px;border:2.5px solid var(--line);border-radius:14px;
+    background:var(--card);color:var(--ink-soft);font-weight:800;font-size:1.05rem;
+  }
+
+  /* ---------- deleted items ---------- */
+  .btn .count-pill{
+    display:inline-block;min-width:26px;padding:1px 7px;margin-left:7px;border-radius:999px;
+    background:var(--pink-pale);color:var(--pink-deep);font-size:.82rem;line-height:1.5;
+    font-variant-numeric:tabular-nums;vertical-align:1px;
+  }
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn:disabled:active{transform:none}
+  .deleted-list{display:flex;flex-direction:column}
+  .deleted-row{display:flex;align-items:center;gap:8px;padding:8px 2px}
+  .deleted-row + .deleted-row{border-top:2px dashed var(--line)}
+  .deleted-main{flex:1;min-width:0;padding-left:6px}
+  .deleted-text{font-weight:700;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
+  .deleted-meta{margin-top:2px;font-size:.78rem;font-weight:500;color:var(--ink-soft)}
+  .restore-btn{
+    flex:none;min-height:44px;padding:8px 18px;border:none;border-radius:14px;
+    background:var(--pink);color:#fff;font-weight:800;font-size:.92rem;
+    box-shadow:0 4px 0 rgba(200,60,100,.4);transition:transform .1s;
+  }
+  .restore-btn:active{transform:scale(.95)}
+  .restore-btn:focus-visible{outline:3px solid var(--yamabuki);outline-offset:2px}
+  .purge-btn{
+    flex:none;width:40px;height:44px;border:none;background:transparent;border-radius:12px;
+    color:var(--ink-soft);font-size:1.2rem;font-weight:800;line-height:1;opacity:.55;
+  }
+  .purge-btn:hover,.purge-btn:focus-visible{opacity:1;color:var(--danger);background:var(--pink-pale)}
+  .deleted-empty{padding:26px 12px}
+  .deleted-sort-row{display:flex;align-items:center;gap:10px;margin:0 0 6px;flex-wrap:wrap}
+  .deleted-sort-label{font-size:.82rem;font-weight:700;color:var(--ink-soft)}
+  .deleted-sort{
+    display:flex;flex:1;min-width:240px;gap:2px;padding:3px;border-radius:999px;
+    background:var(--bg);border:2.5px solid var(--line);
+  }
+  .deleted-sort-btn{
+    flex:1;border:none;background:transparent;border-radius:999px;min-height:40px;
+    padding:7px 10px;font-weight:800;font-size:.88rem;color:var(--ink-soft);
+    transition:background .15s,color .15s,transform .1s;white-space:nowrap;
+  }
+  .deleted-sort-btn:active{transform:scale(.96)}
+  .deleted-sort-btn[aria-pressed="true"]{
+    background:var(--yamabuki);color:var(--on-yamabuki);
+    box-shadow:0 3px 0 rgba(190,120,0,.4);
+  }
+  .deleted-sort-btn:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+  .sheet p.deleted-sort-note{margin:0 0 10px;font-size:.8rem}
+
+  /* ---------- departure mode ---------- */
+  .departure-banner{
+    width:100%;margin-top:16px;padding:16px 18px;border-radius:22px;
+    border:3px solid var(--card);
+    background:linear-gradient(120deg,var(--yamabuki-soft),#ffd97a 45%,var(--pink));
+    color:#5a3410;font-weight:800;font-size:1.06rem;letter-spacing:.02em;
+    box-shadow:0 6px 0 rgba(200,120,20,.35),0 14px 28px rgba(180,120,20,.22);
+    animation:banner-pulse 2.2s ease-in-out infinite;
+    transition:transform .12s;
+  }
+  .departure-banner:active{transform:scale(.98)}
+  .departure-banner[hidden]{display:none}
+  @keyframes banner-pulse{
+    0%,100%{box-shadow:0 6px 0 rgba(200,120,20,.35),0 14px 28px rgba(180,120,20,.22)}
+    50%{box-shadow:0 6px 0 rgba(200,120,20,.35),0 14px 36px rgba(242,82,125,.45)}
+  }
+  .departure{
+    position:fixed;inset:0;z-index:60;display:none;
+    align-items:center;justify-content:center;padding:20px;
+    padding-bottom:calc(20px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:linear-gradient(160deg,rgba(245,168,0,.94),rgba(255,160,90,.93) 45%,rgba(242,82,125,.94));
+    overflow:hidden;
+  }
+  .departure.open{display:flex}
+  .confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:3}
+  .confetti span{
+    position:absolute;top:-5vh;display:block;opacity:0;
+    animation:confetti-fall linear forwards;
+  }
+  @keyframes confetti-fall{
+    0%{transform:translate3d(0,0,0) rotate(0deg);opacity:1}
+    85%{opacity:1}
+    100%{transform:translate3d(var(--sway,0px),112vh,0) rotate(var(--rot,540deg));opacity:0}
+  }
+  .departure-card{
+    position:relative;z-index:2;width:100%;max-width:430px;text-align:center;
+    background:var(--card);border:3px solid var(--card);border-radius:34px;
+    padding:38px 26px 28px;box-shadow:0 18px 44px rgba(120,50,0,.35);
+  }
+  .departure.open .departure-card{animation:departure-pop .55s cubic-bezier(.34,1.56,.64,1)}
+  @keyframes departure-pop{
+    0%{transform:scale(.7) translateY(36px);opacity:0}
+    100%{transform:scale(1) translateY(0);opacity:1}
+  }
+  .departure-badge{
+    position:relative;width:108px;height:108px;margin:4px auto 20px;border-radius:50%;
+    background:linear-gradient(140deg,var(--yamabuki-soft),var(--pink) 70%,var(--pink-deep));
+    display:grid;place-items:center;
+    box-shadow:0 10px 0 rgba(200,90,40,.28),0 18px 32px rgba(200,90,40,.30);
+  }
+  .departure-badge::after{
+    content:"";position:absolute;inset:-11px;border-radius:50%;
+    border:3px dashed var(--yamabuki);opacity:.75;
+    animation:ring-spin 16s linear infinite;
+  }
+  @keyframes ring-spin{to{transform:rotate(360deg)}}
+  .departure-badge svg{width:58px;height:58px;stroke:#fff;stroke-width:3.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  .departure-badge svg path{stroke-dasharray:34;stroke-dashoffset:34}
+  .departure.open .departure-badge svg path{animation:badge-check .5s ease .3s forwards}
+  @keyframes badge-check{to{stroke-dashoffset:0}}
+  .sparkle{position:absolute;color:var(--yamabuki);line-height:1;pointer-events:none;animation:twinkle 1.5s ease-in-out infinite alternate}
+  .sparkle.pink{color:var(--pink)}
+  @keyframes twinkle{
+    from{transform:scale(.65) rotate(-10deg);opacity:.45}
+    to{transform:scale(1.2) rotate(12deg);opacity:1}
+  }
+  .departure-card h2{margin:0;font-size:2.15rem;font-weight:800;letter-spacing:.03em;line-height:1.25}
+  .departure-sub{margin:10px 0 4px;font-size:.98rem;font-weight:700;color:var(--ink-soft);line-height:1.7}
+  .departure-go{
+    margin-top:20px;width:100%;min-height:58px;border:none;border-radius:20px;
+    background:linear-gradient(120deg,var(--pink),var(--pink-deep));color:#fff;
+    font-weight:800;font-size:1.15rem;letter-spacing:.06em;
+    box-shadow:0 6px 0 rgba(190,50,90,.5);transition:transform .1s;
+  }
+  .departure-go:active{transform:scale(.97)}
+  .departure-back{
+    margin-top:10px;border:none;background:transparent;min-height:44px;padding:8px 16px;
+    font-weight:700;font-size:.9rem;color:var(--ink-soft);border-radius:14px;
+  }
+  .departure-back:hover,.departure-back:focus-visible{color:var(--ink);background:var(--yamabuki-pale)}
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;animation:none !important}
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="theme-row">
+    <span class="theme-label" id="themeLabel">テーマ</span>
+    <div class="theme-switch" role="group" aria-labelledby="themeLabel">
+      <button class="theme-btn" type="button" data-theme-choice="auto" aria-pressed="true">自動</button>
+      <button class="theme-btn" type="button" data-theme-choice="light" aria-pressed="false">明るい</button>
+      <button class="theme-btn" type="button" data-theme-choice="dark" aria-pressed="false">ダーク</button>
+    </div>
+  </div>
+
+  <section class="hero" aria-label="進み具合">
+    <h1 id="heroTitle">全部そろった！</h1>
+    <p class="msg" id="heroMsg">おかいものチェックリスト｜カゴに入れたらチェックしてね</p>
+    <div class="progress-row">
+      <div class="bar" role="progressbar" id="progressBar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="チェックの進み具合">
+        <div class="bar-fill" id="barFill"></div>
+      </div>
+      <div class="count" id="count">0 / 0</div>
+    </div>
+  </section>
+
+  <section class="list-card" aria-label="買い物リスト">
+    <ul class="items" id="items"></ul>
+    <div class="empty" id="empty" hidden>
+      <span class="big" aria-hidden="true">🛒</span>
+      リストは空っぽです<br>下の欄から買うものを追加してね
+    </div>
+  </section>
+
+  <button class="departure-banner" id="departureBanner" type="button" hidden>✦ 全部そろった！お買い物完了 ✦</button>
+
+  <div class="actions">
+    <button class="btn primary" id="resetBtn">次回用に全部外す</button>
+    <button class="btn" id="hideBtn" aria-pressed="false">チェックした品物を隠す</button>
+    <button class="btn" id="deletedBtn" type="button">✕した品物を戻す<span class="count-pill" id="deletedCount">0</span></button>
+  </div>
+  <div class="sub-actions">
+    <button class="link-btn" id="exportBtn">保存</button>
+    <button class="link-btn" id="importBtn">読込</button>
+    <button class="link-btn" id="restoreBtn">最初のリストに戻す</button>
+  </div>
+  <p class="note">≡ をつまんでドラッグで並び替え、鉛筆ボタンで名前の編集ができます。✕で消した品物は「✕した品物を戻す」から元の位置に戻せます。<br>入力した品目やチェックの状態は、この端末のブラウザ内だけに保存され、外部に送信されません。ページの利用状況を知るため、アクセス数だけを数えています。機種変更やバックアップには「保存」が便利です。</p>
+</main>
+
+<form class="add-bar" id="addForm">
+  <div class="add-inner">
+    <input id="addInput" type="text" placeholder="買うものを追加…（例：たまご）" maxlength="60" autocomplete="off" enterkeyhint="done" aria-label="追加する品目">
+    <button class="add-btn" type="submit" aria-label="追加">＋</button>
+  </div>
+</form>
+
+<div class="overlay" id="overlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <h2 id="sheetTitle"></h2>
+    <p id="sheetText"></p>
+    <textarea id="sheetArea" hidden aria-label="リストのデータ"></textarea>
+    <div class="row" id="sheetButtons"></div>
+  </div>
+</div>
+<div class="overlay" id="deletedOverlay">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="deletedTitle">
+    <h2 id="deletedTitle" tabindex="-1">✕した品物</h2>
+    <p>✕で消した品物です。「戻す」を押すと、消す前の位置に戻ります。ページを開き直しても、この一覧は残ります。</p>
+    <div class="deleted-sort-row">
+      <span class="deleted-sort-label" id="deletedSortLabel">並び順</span>
+      <div class="deleted-sort" role="group" aria-labelledby="deletedSortLabel">
+        <button class="deleted-sort-btn" type="button" data-deleted-sort="default" aria-pressed="true">デフォルト順</button>
+        <button class="deleted-sort-btn" type="button" data-deleted-sort="deletedAt" aria-pressed="false">削除日時順</button>
+      </div>
+    </div>
+    <p class="deleted-sort-note" id="deletedSortNote"></p>
+    <div class="deleted-list" id="deletedList"></div>
+    <div class="empty deleted-empty" id="deletedEmpty" hidden>
+      ✕した品物はありません<br>✕で消すと、ここに残ります
+    </div>
+    <div class="row">
+      <button class="btn primary" id="restoreAllBtn" type="button">全部戻す</button>
+      <button class="btn" id="clearDeletedBtn" type="button">一覧を空にする</button>
+      <button class="btn" id="closeDeletedBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status">
+  <span class="toast-text" id="toastText"></span>
+  <button class="toast-action" id="toastAction" type="button" hidden></button>
+</div>
+
+<div class="departure" id="departure">
+  <div class="confetti" id="confetti" aria-hidden="true"></div>
+  <div class="departure-card" role="dialog" aria-modal="true" aria-labelledby="departureTitle">
+    <span class="sparkle" style="top:22px;left:30px;font-size:1.5rem" aria-hidden="true">✦</span>
+    <span class="sparkle pink" style="top:44px;right:34px;font-size:1.15rem;animation-delay:.35s" aria-hidden="true">✦</span>
+    <span class="sparkle pink" style="top:120px;left:20px;font-size:1rem;animation-delay:.7s" aria-hidden="true">✦</span>
+    <span class="sparkle" style="top:132px;right:22px;font-size:1.35rem;animation-delay:.5s" aria-hidden="true">✦</span>
+    <div class="departure-badge" aria-hidden="true">
+      <svg viewBox="0 0 24 24"><path d="M4 12.5 L9.5 18 L20 6"/></svg>
+    </div>
+    <h2 id="departureTitle">全部そろった！</h2>
+    <p class="departure-sub" id="departureSub">全部そろったよ。おつかれさま！</p>
+    <button class="departure-go" id="departureGo" type="button">完了！</button>
+    <button class="departure-back" id="departureBack" type="button">リストに戻る</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var STORAGE_KEY = "zenbu-sorotta-okaimono-v1";
+
+  var DEFAULT_ITEMS = [
+    "米",
+    "パン",
+    "たまご",
+    "牛乳",
+    "ヨーグルト",
+    "チーズ",
+    "納豆",
+    "豆腐",
+    "鶏肉",
+    "豚肉",
+    "魚",
+    "野菜",
+    "果物",
+    "冷凍食品",
+    "カップ麺",
+    "レトルト食品",
+    "お菓子",
+    "飲み物",
+    "コーヒー・お茶",
+    "しょうゆ",
+    "みそ",
+    "砂糖",
+    "塩",
+    "食用油",
+    "ティッシュ",
+    "トイレットペーパー",
+    "キッチンペーパー",
+    "洗濯洗剤",
+    "食器用洗剤",
+    "シャンプー",
+    "ボディソープ",
+    "歯ブラシ",
+    "歯みがき粉",
+    "マスク",
+    "ごみ袋",
+    "電池"
+  ];
+
+  // Position of each item in the default (most-frequent-first) list.
+  // The deleted list sorts by this by default.
+  var DEFAULT_ORDER = {};
+  DEFAULT_ITEMS.forEach(function(t, i){ DEFAULT_ORDER[t] = i; });
+  function validDefaultIndex(v){
+    return (typeof v === "number" && isFinite(v) &&
+      Math.floor(v) === v && v >= 0 && v < DEFAULT_ITEMS.length) ? v : null;
+  }
+  function inferDefaultIndex(text){
+    return Object.prototype.hasOwnProperty.call(DEFAULT_ORDER, text)
+      ? DEFAULT_ORDER[text] : null;
+  }
+
+  var uid = 0;
+  // `ord` is a stable position key: deleting an item leaves a gap, so a
+  // restored item can slot back exactly where it was, even if its
+  // neighbours were deleted and restored in a different order.
+  // `defaultIndex` remembers where an item sat in the default list, so
+  // renaming or reordering it does not lose that place.
+  function makeItem(text, ord, defaultIndex){
+    return {
+      id:"i"+(++uid)+"-"+Date.now().toString(36),
+      text:text, done:false,
+      ord:(typeof ord === "number" && isFinite(ord)) ? ord : null,
+      defaultIndex:validDefaultIndex(defaultIndex)
+    };
+  }
+  function defaultState(){
+    return {
+      version:1, hideDone:false, theme:"auto", deletedSort:"default",
+      items:DEFAULT_ITEMS.map(function(t, i){ return makeItem(t, i, i); }),
+      deleted:[]
+    };
+  }
+  function sanitize(raw){
+    if(!raw || typeof raw !== "object" || !Array.isArray(raw.items)) return null;
+    var state = defaultState();
+    state.items = raw.items
+      .filter(function(it){ return it && typeof it.text === "string" && it.text.trim(); })
+      .map(function(it, i){
+        var text = it.text.slice(0,60);
+        var di = validDefaultIndex(it.defaultIndex);
+        return {
+          id:String(it.id || makeItem("").id),
+          text:text,
+          done:!!it.done,
+          ord:(typeof it.ord === "number" && isFinite(it.ord)) ? it.ord : i,
+          // Older saved data has no defaultIndex; recover it from the name.
+          defaultIndex:(di !== null) ? di : inferDefaultIndex(text)
+        };
+      });
+    // The array order is the truth; if position keys disagree with it
+    // (older or hand-edited data), renumber them to match.
+    var ordsInOrder = state.items.every(function(it, i){
+      return i === 0 || state.items[i - 1].ord < it.ord;
+    });
+    if(!ordsInOrder) state.items.forEach(function(it, i){ it.ord = i; });
+    state.hideDone = !!raw.hideDone;
+    if(["auto","light","dark"].indexOf(raw.theme) >= 0) state.theme = raw.theme;
+    // Deleted-list order: default order unless the user picked deletion time.
+    state.deletedSort = (raw.deletedSort === "deletedAt") ? "deletedAt" : "default";
+    // Deleted items (added later; older saved data simply has none).
+    // Each entry remembers where it sat so it can go back to that spot.
+    var liveIds = {};
+    state.items.forEach(function(it){ liveIds[it.id] = true; });
+    state.deleted = [];
+    (Array.isArray(raw.deleted) ? raw.deleted : []).forEach(function(it){
+      if(!it || typeof it.text !== "string" || !it.text.trim()) return;
+      var id = String(it.id || makeItem("").id);
+      if(liveIds[id]) return;
+      liveIds[id] = true;
+      var deletedText = it.text.slice(0,60);
+      var deletedDi = validDefaultIndex(it.defaultIndex);
+      state.deleted.push({
+        id: id,
+        text: deletedText,
+        done: !!it.done,
+        defaultIndex: (deletedDi !== null) ? deletedDi : inferDefaultIndex(deletedText),
+        index: (typeof it.index === "number" && isFinite(it.index) && it.index >= 0)
+          ? Math.floor(it.index) : Number.MAX_SAFE_INTEGER,
+        prevId: typeof it.prevId === "string" ? it.prevId : null,
+        nextId: typeof it.nextId === "string" ? it.nextId : null,
+        ord: (typeof it.ord === "number" && isFinite(it.ord)) ? it.ord : null,
+        deletedAt: (typeof it.deletedAt === "number" && isFinite(it.deletedAt)) ? it.deletedAt : 0
+      });
+    });
+    return state;
+  }
+  function load(){
+    try{
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if(saved){
+        var parsed = sanitize(JSON.parse(saved));
+        if(parsed) return parsed;
+      }
+    }catch(e){}
+    return defaultState();
+  }
+
+  var state = load();
+  function save(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function currentList(){ return state.items; }
+
+  var $ = function(id){ return document.getElementById(id); };
+  var itemsEl = $("items"), emptyEl = $("empty");
+  var editingId = null, editingDraft = "";
+
+  function render(){
+    // theme
+    document.documentElement.dataset.theme = state.theme;
+    document.querySelectorAll(".theme-btn").forEach(function(b){
+      b.setAttribute("aria-pressed", b.dataset.themeChoice === state.theme ? "true" : "false");
+    });
+
+    $("hideBtn").setAttribute("aria-pressed", state.hideDone ? "true" : "false");
+    $("hideBtn").textContent = state.hideDone ? "チェックした品物を表示" : "チェックした品物を隠す";
+    $("deletedCount").textContent = state.deleted.length;
+    $("deletedBtn").setAttribute("aria-label",
+      "✕した品物を戻す（" + state.deleted.length + "件）");
+
+    // items
+    itemsEl.innerHTML = "";
+    var list = currentList();
+    list.forEach(function(item){
+      var li = document.createElement("li");
+      li.className = "item" + (item.done ? " done" : "") + (item.done && state.hideDone ? " hidden-done" : "");
+      li.dataset.id = item.id;
+
+      // inline editing row
+      if(item.id === editingId){
+        li.classList.add("editing");
+        li.classList.remove("hidden-done");
+        var editBox = document.createElement("span");
+        editBox.className = "box" + (item.done ? " checked" : "");
+        editBox.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6"/></svg>';
+
+        var editInput = document.createElement("input");
+        editInput.type = "text";
+        editInput.className = "edit-input";
+        editInput.value = editingDraft;
+        editInput.maxLength = 60;
+        editInput.autocomplete = "off";
+        editInput.setAttribute("enterkeyhint", "done");
+        editInput.setAttribute("aria-label", "項目名を編集");
+
+        var saveEdit = function(){
+          var newText = editInput.value.trim();
+          if(!newText){ toast("名前を入力してね"); editInput.focus(); return; }
+          item.text = newText;
+          editingId = null; editingDraft = "";
+          save(); render();
+          toast("「" + newText + "」に変更しました");
+        };
+        var cancelEdit = function(){
+          editingId = null; editingDraft = "";
+          render();
+        };
+        editInput.addEventListener("input", function(){ editingDraft = editInput.value; });
+        editInput.addEventListener("keydown", function(e){
+          if(e.key === "Enter"){ e.preventDefault(); saveEdit(); }
+          else if(e.key === "Escape"){ e.preventDefault(); cancelEdit(); }
+        });
+
+        var saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "edit-save";
+        saveBtn.textContent = "保存";
+        saveBtn.addEventListener("click", saveEdit);
+
+        var cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "edit-cancel";
+        cancelBtn.textContent = "×";
+        cancelBtn.setAttribute("aria-label", "編集をやめる");
+        cancelBtn.addEventListener("click", cancelEdit);
+
+        li.appendChild(editBox); li.appendChild(editInput);
+        li.appendChild(saveBtn); li.appendChild(cancelBtn);
+        itemsEl.appendChild(li);
+        return;
+      }
+
+      var label = document.createElement("label");
+      label.className = "check";
+      var input = document.createElement("input");
+      input.type = "checkbox";
+      input.checked = item.done;
+      input.setAttribute("aria-label", item.text);
+      input.addEventListener("change", function(){
+        var wasComplete = list.length > 0 && list.every(function(it){ return it.done; });
+        item.done = input.checked;
+        save(); render();
+        var nowComplete = list.length > 0 && list.every(function(it){ return it.done; });
+        if(!wasComplete && nowComplete) scheduleDeparture();
+      });
+      var box = document.createElement("span");
+      box.className = "box";
+      box.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6"/></svg>';
+      var text = document.createElement("span");
+      text.className = "item-text";
+      text.textContent = item.text;
+      label.appendChild(input); label.appendChild(box); label.appendChild(text);
+
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "edit-btn";
+      editBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+      editBtn.setAttribute("aria-label", item.text + " を編集");
+      editBtn.title = "名前を編集";
+      editBtn.addEventListener("click", function(){
+        editingId = item.id;
+        editingDraft = item.text;
+        render();
+        var field = itemsEl.querySelector(".edit-input");
+        if(field){ field.focus(); field.select(); }
+      });
+
+      var grip = document.createElement("button");
+      grip.type = "button";
+      grip.className = "grip";
+      grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+      grip.setAttribute("aria-label", item.text + " を並び替え（ドラッグ、または上下キーで移動）");
+      grip.title = "つまんでドラッグで並び替え（上下キーでも移動できます）";
+      grip.addEventListener("pointerdown", function(e){ startDrag(e, item, li, grip); });
+      grip.addEventListener("pointermove", onDragMove);
+      grip.addEventListener("pointerup", onDragUp);
+      grip.addEventListener("pointercancel", onDragCancel);
+      grip.addEventListener("lostpointercapture", onDragCancel);
+      grip.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+      grip.addEventListener("keydown", function(e){
+        if(e.key === "ArrowUp"){ e.preventDefault(); moveItemByKeyboard(item, -1); }
+        else if(e.key === "ArrowDown"){ e.preventDefault(); moveItemByKeyboard(item, 1); }
+      });
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "del";
+      del.textContent = "×";
+      del.setAttribute("aria-label", item.text + " を削除");
+      del.addEventListener("click", function(){
+        var idx = list.indexOf(item);
+        if(idx < 0) return;
+        // Keep the item in the deleted list (persisted), remembering its
+        // neighbours so it can return to its original spot later.
+        var entry = {
+          id: item.id,
+          text: item.text,
+          done: item.done,
+          defaultIndex: validDefaultIndex(item.defaultIndex),
+          index: idx,
+          prevId: idx > 0 ? list[idx - 1].id : null,
+          nextId: idx < list.length - 1 ? list[idx + 1].id : null,
+          ord: (typeof item.ord === "number") ? item.ord : idx,
+          deletedAt: Date.now()
+        };
+        list.splice(idx, 1);
+        state.deleted.push(entry);
+        save(); render();
+        toast("「" + item.text + "」を削除しました", "元に戻す", function(){
+          if(restoreDeletedEntry(entry)) toast("元に戻しました");
+        }, 6000);
+      });
+
+      li.appendChild(label); li.appendChild(editBtn);
+      li.appendChild(grip); li.appendChild(del);
+      itemsEl.appendChild(li);
+    });
+    var visible = list.filter(function(it){ return !(it.done && state.hideDone); }).length;
+    emptyEl.hidden = visible > 0;
+    if(list.length > 0 && visible === 0){
+      emptyEl.innerHTML = '<span class="big" aria-hidden="true">🎉</span>全部チェックしたよ！<br>お買い物完了です';
+    } else if(list.length === 0){
+      emptyEl.innerHTML = '<span class="big" aria-hidden="true">🛒</span>リストは空っぽです<br>下の欄から買うものを追加してね';
+    }
+
+    // progress
+    var total = list.length;
+    var done = list.filter(function(it){ return it.done; }).length;
+    var pct = total ? Math.round(done / total * 100) : 0;
+    $("barFill").style.width = pct + "%";
+    $("progressBar").setAttribute("aria-valuenow", pct);
+    $("count").textContent = done + " / " + total;
+    $("departureBanner").hidden = !(total > 0 && done === total);
+
+    var msg;
+    var remaining = total - done;
+    if(total === 0) msg = "買うものを追加してリストを作ろう";
+    else if(done === total) msg = "全部そろった！お買い物完了 🎉";
+    else if(remaining === 1) msg = "最後の1つ！全部チェックすると…";
+    else if(remaining <= 3) msg = "あと" + remaining + "つで全部そろうよ";
+    else if(done === 0) msg = "カゴに入れたらチェックしてね";
+    else msg = "あと " + remaining + " 個、がんばって！";
+    $("heroMsg").textContent = msg;
+  }
+
+  var toastTimer = null;
+  function toast(text, actionLabel, actionFn, duration){
+    var el = $("toast");
+    $("toastText").textContent = text;
+    var action = $("toastAction");
+    if(actionLabel && actionFn){
+      action.textContent = actionLabel;
+      action.hidden = false;
+      action.onclick = function(){
+        clearTimeout(toastTimer);
+        el.classList.remove("show");
+        actionFn();
+      };
+      el.classList.add("has-action");
+    } else {
+      action.hidden = true;
+      action.onclick = null;
+      el.classList.remove("has-action");
+    }
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ el.classList.remove("show"); }, duration || 2200);
+  }
+
+  function hideToast(){
+    clearTimeout(toastTimer);
+    $("toast").classList.remove("show");
+  }
+
+  // ---------- deleted items ----------
+  // Restore one deleted entry to its original spot: just before the item
+  // that used to follow it, else just after the one that used to precede
+  // it, else at its old index (clamped). Returns false if it is no longer
+  // in the deleted list (already restored or purged).
+  function restoreDeletedEntry(entry){
+    var di = state.deleted.indexOf(entry);
+    if(di < 0) return false;
+    state.deleted.splice(di, 1);
+    var list = state.items;
+    var insertAt = -1;
+    if(typeof entry.ord === "number"){
+      // Slot back into the gap its position key left behind.
+      insertAt = list.length;
+      for(var k = 0; k < list.length; k++){
+        if(typeof list[k].ord === "number" && list[k].ord > entry.ord){
+          insertAt = k; break;
+        }
+      }
+    }
+    if(insertAt < 0 && entry.nextId){
+      for(var i = 0; i < list.length; i++){
+        if(list[i].id === entry.nextId){ insertAt = i; break; }
+      }
+    }
+    if(insertAt < 0 && entry.prevId){
+      for(var j = 0; j < list.length; j++){
+        if(list[j].id === entry.prevId){ insertAt = j + 1; break; }
+      }
+    }
+    if(insertAt < 0) insertAt = Math.min(entry.index, list.length);
+    // Keep the original position key when it still fits between the new
+    // neighbours; otherwise take a key between them so keys stay ordered.
+    var before = insertAt > 0 ? list[insertAt - 1].ord : null;
+    var after = insertAt < list.length ? list[insertAt].ord : null;
+    var ord = entry.ord;
+    if(typeof ord !== "number" ||
+       (typeof before === "number" && ord <= before) ||
+       (typeof after === "number" && ord >= after)){
+      if(typeof before === "number" && typeof after === "number") ord = (before + after) / 2;
+      else if(typeof before === "number") ord = before + 1;
+      else if(typeof after === "number") ord = after - 1;
+      else ord = 0;
+    }
+    list.splice(insertAt, 0, {
+      id: entry.id, text: entry.text, done: entry.done, ord: ord,
+      defaultIndex: validDefaultIndex(entry.defaultIndex)
+    });
+    // Make sure the restored item is actually visible.
+    if(entry.done) state.hideDone = false;
+    save(); render(); renderDeleted();
+    return true;
+  }
+
+  function formatDeletedAt(ts){
+    if(!ts) return "";
+    var d = new Date(ts);
+    var hh = ("0" + d.getHours()).slice(-2);
+    var mm = ("0" + d.getMinutes()).slice(-2);
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm + "に削除";
+  }
+
+  // Deleted entries in the order the user chose:
+  // "default"   — the default (most-frequent-first) list order, with
+  //               items that were added later after the default ones.
+  // "deletedAt" — deletion time, newest first (the previous behaviour).
+  function sortedDeletedEntries(){
+    // state.deleted is in deletion order; keep that as a tie-breaker so
+    // items deleted within the same millisecond still order correctly.
+    var entries = state.deleted.map(function(entry, i){
+      return { entry: entry, seq: i };
+    });
+    if(state.deletedSort === "deletedAt"){
+      entries.sort(function(a, b){
+        var diff = (b.entry.deletedAt || 0) - (a.entry.deletedAt || 0);
+        return diff !== 0 ? diff : b.seq - a.seq;
+      });
+    } else {
+      entries.sort(function(a, b){
+        var ai = validDefaultIndex(a.entry.defaultIndex);
+        var bi = validDefaultIndex(b.entry.defaultIndex);
+        if(ai !== null && bi !== null && ai !== bi) return ai - bi;
+        if(ai !== null && bi === null) return -1;
+        if(ai === null && bi !== null) return 1;
+        if(ai === null && bi === null){
+          // Added items keep roughly the place they had in the list.
+          var ao = (typeof a.entry.ord === "number") ? a.entry.ord : Number.MAX_SAFE_INTEGER;
+          var bo = (typeof b.entry.ord === "number") ? b.entry.ord : Number.MAX_SAFE_INTEGER;
+          if(ao !== bo) return ao - bo;
+        }
+        var diff = (b.entry.deletedAt || 0) - (a.entry.deletedAt || 0);
+        return diff !== 0 ? diff : b.seq - a.seq;
+      });
+    }
+    return entries.map(function(wrapped){ return wrapped.entry; });
+  }
+
+  function renderDeleted(){
+    document.querySelectorAll(".deleted-sort-btn").forEach(function(b){
+      b.setAttribute("aria-pressed",
+        b.dataset.deletedSort === state.deletedSort ? "true" : "false");
+    });
+    $("deletedSortNote").textContent = state.deletedSort === "deletedAt"
+      ? "削除した日時の新しい順で表示しています。"
+      : "最初のリストの順で表示しています。追加した項目は後ろに並びます。";
+    var holder = $("deletedList");
+    holder.innerHTML = "";
+    var entries = sortedDeletedEntries();
+    entries.forEach(function(entry){
+      var row = document.createElement("div");
+      row.className = "deleted-row";
+
+      var main = document.createElement("div");
+      main.className = "deleted-main";
+      var text = document.createElement("div");
+      text.className = "deleted-text";
+      text.textContent = entry.text;
+      main.appendChild(text);
+      var metaParts = [];
+      var when = formatDeletedAt(entry.deletedAt);
+      if(when) metaParts.push(when);
+      if(entry.done) metaParts.push("チェック済み");
+      if(metaParts.length){
+        var meta = document.createElement("div");
+        meta.className = "deleted-meta";
+        meta.textContent = metaParts.join("・");
+        main.appendChild(meta);
+      }
+
+      var restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.className = "restore-btn";
+      restoreBtn.textContent = "戻す";
+      restoreBtn.setAttribute("aria-label", entry.text + " をリストに戻す");
+      restoreBtn.addEventListener("click", function(){
+        if(restoreDeletedEntry(entry)){
+          toast("「" + entry.text + "」を元の位置に戻しました");
+        }
+      });
+
+      var purgeBtn = document.createElement("button");
+      purgeBtn.type = "button";
+      purgeBtn.className = "purge-btn";
+      purgeBtn.textContent = "×";
+      purgeBtn.title = "完全に消す";
+      purgeBtn.setAttribute("aria-label", entry.text + " を完全に消す");
+      purgeBtn.addEventListener("click", function(){
+        var di = state.deleted.indexOf(entry);
+        if(di < 0) return;
+        state.deleted.splice(di, 1);
+        save(); render(); renderDeleted();
+        toast("「" + entry.text + "」を完全に消しました", "元に戻す", function(){
+          if(state.deleted.indexOf(entry) < 0 &&
+             !state.items.some(function(it){ return it.id === entry.id; })){
+            state.deleted.splice(Math.min(di, state.deleted.length), 0, entry);
+            save(); render(); renderDeleted();
+          }
+          toast("✕した品物に戻しました");
+        }, 6000);
+      });
+
+      row.appendChild(main);
+      row.appendChild(restoreBtn);
+      row.appendChild(purgeBtn);
+      holder.appendChild(row);
+    });
+    $("deletedEmpty").hidden = entries.length > 0;
+    $("restoreAllBtn").disabled = entries.length === 0;
+    $("clearDeletedBtn").disabled = entries.length === 0;
+  }
+
+  function openDeleted(){
+    hideToast();
+    renderDeleted();
+    $("deletedOverlay").classList.add("open");
+    $("deletedTitle").focus();
+  }
+  function closeDeleted(){
+    if(!$("deletedOverlay").classList.contains("open")) return;
+    $("deletedOverlay").classList.remove("open");
+    $("deletedBtn").focus();
+  }
+  document.querySelectorAll(".deleted-sort-btn").forEach(function(b){
+    b.addEventListener("click", function(){
+      if(state.deletedSort === b.dataset.deletedSort) return;
+      state.deletedSort = b.dataset.deletedSort;
+      save(); renderDeleted();
+    });
+  });
+  $("deletedBtn").addEventListener("click", openDeleted);
+  $("closeDeletedBtn").addEventListener("click", closeDeleted);
+  $("deletedOverlay").addEventListener("click", function(e){
+    if(e.target === $("deletedOverlay")) closeDeleted();
+  });
+  $("restoreAllBtn").addEventListener("click", function(){
+    if(state.deleted.length === 0) return;
+    var count = state.deleted.length;
+    // Newest first: each entry's neighbours are then most likely to be
+    // back in place, so adjacent deletions return in the right order.
+    state.deleted.slice().reverse().forEach(function(entry){
+      restoreDeletedEntry(entry);
+    });
+    closeDeleted();
+    toast(count + "件をリストに戻しました");
+  });
+  $("clearDeletedBtn").addEventListener("click", function(){
+    if(state.deleted.length === 0) return;
+    var cleared = state.deleted.slice();
+    state.deleted = [];
+    save(); render(); renderDeleted();
+    toast("✕した品物を空にしました", "元に戻す", function(){
+      cleared.forEach(function(entry){
+        if(state.deleted.indexOf(entry) < 0 &&
+           !state.items.some(function(it){ return it.id === entry.id; })){
+          state.deleted.push(entry);
+        }
+      });
+      save(); render(); renderDeleted();
+      toast("✕した品物に戻しました");
+    }, 6000);
+  });
+
+  // ---------- theme switching ----------
+  document.querySelectorAll(".theme-btn").forEach(function(b){
+    b.addEventListener("click", function(){
+      state.theme = b.dataset.themeChoice;
+      save(); render();
+    });
+  });
+
+  // ---------- departure mode ----------
+  var departureTimer = null;
+  function scheduleDeparture(){
+    clearTimeout(departureTimer);
+    departureTimer = setTimeout(function(){
+      var list = currentList();
+      if(list.length > 0 && list.every(function(it){ return it.done; })) openDeparture();
+    }, 480);
+  }
+  function launchConfetti(){
+    var holder = $("confetti");
+    holder.innerHTML = "";
+    if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var colors = ["#f5a800","#ffcf4d","#ff7d9c","#f2527d","#7ed6a5","#6ec6ff","#ffffff"];
+    for(var i = 0; i < 90; i++){
+      var piece = document.createElement("span");
+      var size = 6 + Math.random() * 8;
+      piece.style.left = (Math.random() * 100) + "%";
+      piece.style.width = size + "px";
+      piece.style.height = (Math.random() < .35 ? size : size * 1.9) + "px";
+      piece.style.background = colors[i % colors.length];
+      piece.style.borderRadius = Math.random() < .4 ? "50%" : "3px";
+      piece.style.animationDuration = (2.6 + Math.random() * 1.8) + "s";
+      piece.style.animationDelay = (Math.random() * .7) + "s";
+      piece.style.setProperty("--sway", ((Math.random() * 160) - 80) + "px");
+      piece.style.setProperty("--rot", ((Math.random() * 720) - 180) + "deg");
+      holder.appendChild(piece);
+    }
+  }
+  function openDeparture(){
+    var list = currentList();
+    if(list.length === 0 || !list.every(function(it){ return it.done; })) return;
+    $("departureSub").textContent =
+      list.length + "項目、全部そろったよ。おつかれさま！";
+    launchConfetti();
+    $("departure").classList.add("open");
+    document.body.style.overflow = "hidden";
+    try{ if(navigator.vibrate) navigator.vibrate([30, 40, 60]); }catch(e){}
+    $("departureGo").focus();
+  }
+  function closeDeparture(){
+    $("departure").classList.remove("open");
+    document.body.style.overflow = "";
+    $("confetti").innerHTML = "";
+  }
+  $("departureBanner").addEventListener("click", openDeparture);
+  $("departureGo").addEventListener("click", closeDeparture);
+  $("departureBack").addEventListener("click", closeDeparture);
+  $("departure").addEventListener("click", function(e){
+    if(e.target === $("departure")) closeDeparture();
+  });
+
+  // ---------- drag to reorder (touch & mouse via Pointer Events) ----------
+  var drag = null;
+
+  function focusGrip(id){
+    Array.prototype.forEach.call(itemsEl.children, function(li){
+      if(li.dataset.id === id){
+        var grip = li.querySelector(".grip");
+        if(grip){ try{ grip.focus({ preventScroll:true }); }catch(e){ grip.focus(); } }
+      }
+    });
+  }
+
+  function startDrag(e, item, li, grip){
+    if(drag) return;
+    if(e.pointerType === "mouse" && e.button !== 0) return;
+    var visibleEls = Array.prototype.filter.call(itemsEl.children, function(el){
+      return !el.classList.contains("hidden-done");
+    });
+    if(visibleEls.length < 2) return;
+    e.preventDefault();
+    try{ grip.setPointerCapture(e.pointerId); }catch(err){}
+    try{ grip.focus({ preventScroll:true }); }catch(err){}
+
+    var scrollY = window.scrollY;
+    var siblings = visibleEls.map(function(el, i){
+      var r = el.getBoundingClientRect();
+      return {
+        el: el, index: i, height: r.height,
+        topDoc: r.top + scrollY, bottomDoc: r.bottom + scrollY,
+        centerDoc: r.top + scrollY + r.height / 2
+      };
+    });
+    var origIndex = visibleEls.indexOf(li);
+    var self = siblings[origIndex];
+    drag = {
+      pointerId: e.pointerId, item: item, li: li, grip: grip,
+      list: currentList(), siblings: siblings,
+      origIndex: origIndex, targetIndex: origIndex,
+      startClientY: e.clientY, lastClientY: e.clientY, startScrollY: scrollY,
+      height: self.height, origCenterDoc: self.centerDoc,
+      minDy: siblings[0].topDoc - self.topDoc,
+      maxDy: siblings[siblings.length - 1].bottomDoc - self.bottomDoc,
+      moved: false, raf: 0
+    };
+    li.classList.add("dragging");
+    document.documentElement.classList.add("is-dragging");
+    document.body.classList.add("is-dragging");
+    drag.raf = requestAnimationFrame(dragScrollLoop);
+  }
+
+  function updateDrag(){
+    if(!drag) return;
+    var dy = (drag.lastClientY - drag.startClientY) + (window.scrollY - drag.startScrollY);
+    dy = Math.max(drag.minDy, Math.min(drag.maxDy, dy));
+    if(Math.abs(dy) > 3) drag.moved = true;
+    drag.li.style.transform = "translateY(" + dy + "px) scale(1.015)";
+
+    var center = drag.origCenterDoc + dy;
+    var target = 0;
+    drag.siblings.forEach(function(s){
+      if(s.index !== drag.origIndex && s.centerDoc < center) target++;
+    });
+    drag.targetIndex = target;
+    drag.siblings.forEach(function(s){
+      if(s.index === drag.origIndex) return;
+      var shift = 0;
+      if(drag.origIndex < s.index && s.index <= target) shift = -drag.height;
+      else if(target <= s.index && s.index < drag.origIndex) shift = drag.height;
+      s.el.style.transform = shift ? "translateY(" + shift + "px)" : "";
+    });
+  }
+
+  function dragScrollLoop(){
+    if(!drag) return;
+    var y = drag.lastClientY, vh = window.innerHeight, amt = 0;
+    if(y < 72) amt = -Math.ceil((72 - y) / 6) - 2;
+    else if(y > vh - 120) amt = Math.ceil((y - (vh - 120)) / 6) + 2;
+    if(amt){ window.scrollBy(0, amt); updateDrag(); }
+    drag.raf = requestAnimationFrame(dragScrollLoop);
+  }
+
+  function onDragMove(e){
+    if(!drag || e.pointerId !== drag.pointerId) return;
+    e.preventDefault();
+    drag.lastClientY = e.clientY;
+    updateDrag();
+  }
+  function onDragUp(e){
+    if(!drag || e.pointerId !== drag.pointerId) return;
+    e.preventDefault();
+    endDrag(true);
+  }
+  function onDragCancel(e){
+    if(!drag || e.pointerId !== drag.pointerId) return;
+    endDrag(false);
+  }
+
+  function endDrag(commit){
+    if(!drag) return;
+    var d = drag;
+    drag = null;
+    cancelAnimationFrame(d.raf);
+    document.documentElement.classList.remove("is-dragging");
+    document.body.classList.remove("is-dragging");
+
+    var changed = false;
+    if(commit && d.moved && d.targetIndex !== d.origIndex){
+      var list = d.list;
+      var visible = list.filter(function(it){ return !(it.done && state.hideDone); });
+      var without = visible.filter(function(it){ return it !== d.item; });
+      list.splice(list.indexOf(d.item), 1);
+      var insertAt;
+      if(d.targetIndex >= without.length){
+        insertAt = without.length ? list.indexOf(without[without.length - 1]) + 1 : list.length;
+      } else {
+        insertAt = list.indexOf(without[d.targetIndex]);
+      }
+      list.splice(insertAt, 0, d.item);
+      // A deliberate reorder redefines positions; deleted items keep
+      // their old key and will slot back near where they were.
+      list.forEach(function(it, i){ it.ord = i; });
+      changed = true;
+    }
+
+    if(changed){
+      save(); render(); focusGrip(d.item.id);
+      toast("「" + d.item.text + "」を移動しました");
+    } else {
+      d.siblings.forEach(function(s){ s.el.style.transform = ""; });
+      d.li.classList.remove("dragging");
+      d.li.style.transform = "";
+    }
+  }
+
+  // keyboard alternative: focus the grip, then ArrowUp / ArrowDown
+  function moveItemByKeyboard(item, dir){
+    var list = currentList();
+    var visible = list.filter(function(it){ return !(it.done && state.hideDone); });
+    var vi = visible.indexOf(item), ti = vi + dir;
+    if(ti < 0){ toast("いちばん上です"); return; }
+    if(ti >= visible.length){ toast("いちばん下です"); return; }
+    var target = visible[ti];
+    list.splice(list.indexOf(item), 1);
+    list.splice(list.indexOf(target) + (dir > 0 ? 1 : 0), 0, item);
+    list.forEach(function(it, i){ it.ord = i; });
+    save(); render(); focusGrip(item.id);
+    toast("「" + item.text + "」を" + (dir < 0 ? "上" : "下") + "へ移動しました");
+  }
+
+  // add item
+  $("addForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    var input = $("addInput");
+    var text = input.value.trim();
+    if(!text){ input.focus(); return; }
+    var list = currentList();
+    var maxOrd = list.reduce(function(m, it){
+      return (typeof it.ord === "number" && it.ord > m) ? it.ord : m;
+    }, -1);
+    list.push(makeItem(text, maxOrd + 1));
+    input.value = "";
+    save(); render();
+    toast("「" + text + "」を追加しました");
+    input.focus();
+  });
+
+  // actions
+  $("resetBtn").addEventListener("click", function(){
+    currentList().forEach(function(it){ it.done = false; });
+    save(); render();
+    toast("チェックを全部外しました");
+  });
+  $("hideBtn").addEventListener("click", function(){
+    state.hideDone = !state.hideDone;
+    save(); render();
+  });
+
+  // ---------- sheet (modal) ----------
+  var overlay = $("overlay");
+  function openSheet(title, text, areaValue, buttons){
+    $("sheetTitle").textContent = title;
+    $("sheetText").textContent = text;
+    var area = $("sheetArea");
+    if(areaValue === null){ area.hidden = true; area.value = ""; }
+    else { area.hidden = false; area.value = areaValue; }
+    var row = $("sheetButtons");
+    row.innerHTML = "";
+    buttons.forEach(function(b){
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn" + (b.primary ? " primary" : "");
+      btn.textContent = b.label;
+      btn.addEventListener("click", b.onClick);
+      row.appendChild(btn);
+    });
+    overlay.classList.add("open");
+  }
+  function closeSheet(){ overlay.classList.remove("open"); }
+  overlay.addEventListener("click", function(e){ if(e.target === overlay) closeSheet(); });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "Escape"){ closeSheet(); closeDeleted(); closeDeparture(); }
+  });
+
+  // export
+  $("exportBtn").addEventListener("click", function(){
+    var data = JSON.stringify(state, null, 2);
+    openSheet(
+      "リストの保存",
+      "買い物リストのデータを保存します（✕した品物も含みます）。コピーしてメモに貼るか、ファイルで保存してください。別の端末では「読込」に貼り付ければ移せます。",
+      data,
+      [
+        { label:"コピーする", primary:true, onClick:function(){
+            var area = $("sheetArea");
+            area.select();
+            var done = function(){ toast("コピーしました"); };
+            if(navigator.clipboard && navigator.clipboard.writeText){
+              navigator.clipboard.writeText(area.value).then(done, function(){
+                try{ document.execCommand("copy"); done(); }catch(e){ toast("コピーできませんでした"); }
+              });
+            } else {
+              try{ document.execCommand("copy"); done(); }catch(e){ toast("コピーできませんでした"); }
+            }
+          } },
+        { label:"ファイルで保存", onClick:function(){
+            var blob = new Blob([data], { type:"application/json" });
+            var a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = "kaimono-checklist.json";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+            toast("ファイルを保存しました");
+          } },
+        { label:"閉じる", onClick:closeSheet }
+      ]
+    );
+  });
+
+  // import
+  $("importBtn").addEventListener("click", function(){
+    openSheet(
+      "リストの読込",
+      "保存したデータを貼り付けて「読み込む」を押してください。今のリストはすべて置き換わります。",
+      "",
+      [
+        { label:"読み込む", primary:true, onClick:function(){
+            var raw = $("sheetArea").value.trim();
+            if(!raw){ toast("データを貼り付けてください"); return; }
+            var parsed = null;
+            try{ parsed = sanitize(JSON.parse(raw)); }catch(e){}
+            if(!parsed){ toast("読み込めませんでした。データを確認してね"); return; }
+            state = parsed;
+            save(); render(); closeSheet();
+            toast("リストを読み込みました");
+          } },
+        { label:"ファイルから選ぶ", onClick:function(){
+            var picker = document.createElement("input");
+            picker.type = "file";
+            picker.accept = ".json,application/json,text/plain";
+            picker.addEventListener("change", function(){
+              var file = picker.files && picker.files[0];
+              if(!file) return;
+              file.text().then(function(t){ $("sheetArea").value = t; toast("ファイルを読み込みました。「読み込む」を押してね"); });
+            });
+            picker.click();
+          } },
+        { label:"閉じる", onClick:closeSheet }
+      ]
+    );
+    $("sheetArea").placeholder = "ここに保存したデータを貼り付け…";
+  });
+
+  // restore defaults
+  $("restoreBtn").addEventListener("click", function(){
+    openSheet(
+      "最初のリストに戻す",
+      "買い物リストを最初の36項目に戻します。追加した項目とチェックは消えますが、✕した品物はそのまま残ります。",
+      null,
+      [
+        { label:"戻す", primary:true, onClick:function(){
+            state.items = DEFAULT_ITEMS.map(function(t, i){ return makeItem(t, i, i); });
+            editingId = null; editingDraft = "";
+            save(); render(); closeSheet();
+            toast("最初のリストに戻しました");
+          } },
+        { label:"やめる", onClick:closeSheet }
+      ]
+    );
+  });
+
+  render();
+})();
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f3abeae1cbe046dd98354bfd9ea2f51e"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>
