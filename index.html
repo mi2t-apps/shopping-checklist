@@ -39,9 +39,11 @@
     }
   })();
 </script>
-<link rel="icon" href="data:," />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="description" content="いつものお店で歩く順番に品物を並べて、一筆書きで回りながら買える、かわいいおかいものチェックリストです。" />
 <title>全部そろった！おかいものチェックリスト</title>
-<meta name="description" content="買うものをチェックして、全部そろったら演出でお知らせする、かわいいおかいものチェックリストです。" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
@@ -223,7 +225,7 @@
     cursor:grab;touch-action:none;-webkit-touch-callout:none;
     user-select:none;-webkit-user-select:none;
   }
-  .manage-grip svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none;pointer-events:none}
+  .manage-grip svg{width:17px;height:26px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none;pointer-events:none}
   .manage-grip:hover,.manage-grip:focus-visible{opacity:1;background:var(--yamabuki-pale);color:var(--ink)}
   .manage-grip:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
   .manage-grip:active{cursor:grabbing}
@@ -316,33 +318,73 @@
 
   /* ---------- list ---------- */
   .list-card{
-    margin-top:16px;background:var(--card);border:3px solid var(--line);
+    /* 右端にスクロール用の余白を残す：カードの外の帯は素直にスクロールできる */
+    margin:16px 22px 0 0;background:var(--card);border:3px solid var(--line);
     border-radius:26px;box-shadow:var(--shadow);padding:10px;
   }
   ul.items{list-style:none;margin:0;padding:0}
   li.item{
-    display:flex;align-items:center;gap:6px;
+    --lift:0;--drag-y:0px;
+    display:flex;align-items:center;gap:6px;position:relative;
     padding:4px 4px 4px 8px;border-radius:18px;
-    transition:transform .18s ease;
+    /* 縦スワイプはブラウザのスクロールに任せる（クイックスワイプ優先） */
+    touch-action:pan-y;
+    -webkit-touch-callout:none;
+    user-select:none;-webkit-user-select:none;
+    transform:translateY(calc(var(--drag-y) - var(--lift) * 4px)) scale(calc(1 + var(--lift) * .02));
+    box-shadow:0 calc(var(--lift) * 14px) calc(var(--lift) * 26px) rgba(160,95,10,calc(var(--lift) * .30));
+    transition:transform .18s ease,opacity .18s ease,background .15s ease;
+  }
+  li.item.pressing,li.item.held{transition:opacity .18s ease,background .15s ease}
+  li.item.held{
+    background:var(--yamabuki-pale);border-top-color:transparent;
+    position:relative;z-index:6;touch-action:none;
+  }
+  ul.items.has-held li.item:not(.held){opacity:.55}
+  /* 長押しが成立してから現れる、上下に動かせる目印 */
+  .drag-hint{
+    flex:none;width:22px;height:44px;display:grid;place-items:center;
+    color:var(--pink-deep);opacity:0;transform:scale(.7);
+    transition:opacity .18s ease,transform .22s cubic-bezier(.2,1.4,.4,1);
+    pointer-events:none;
+  }
+  .drag-hint svg{width:17px;height:26px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+  li.item.held .drag-hint,li.item.demo .drag-hint{opacity:1;transform:scale(1)}
+  /* 初回だけの見本：指先のような丸と一緒に1行が浮いて戻る */
+  .press-dot{
+    position:absolute;right:82px;top:50%;width:46px;height:46px;margin-top:-23px;
+    border-radius:50%;pointer-events:none;opacity:0;z-index:2;
+    background:radial-gradient(circle,rgba(240,138,60,.38) 0%,rgba(240,138,60,.16) 55%,rgba(240,138,60,0) 72%);
+  }
+  li.item.demo{z-index:6;animation:demo-lift 2.5s cubic-bezier(.3,.8,.3,1) forwards}
+  li.item.demo .press-dot{animation:demo-dot 2.5s ease forwards}
+  @keyframes demo-lift{
+    0%{transform:translateY(0) scale(1);box-shadow:0 0 0 rgba(160,95,10,0)}
+    14%{transform:translateY(-1px) scale(1.008);box-shadow:0 6px 16px rgba(160,95,10,.16)}
+    32%{transform:translateY(-5px) scale(1.02);box-shadow:0 14px 26px rgba(160,95,10,.30)}
+    52%{transform:translateY(-19px) scale(1.02);box-shadow:0 16px 28px rgba(160,95,10,.30)}
+    72%{transform:translateY(-5px) scale(1.02);box-shadow:0 14px 26px rgba(160,95,10,.30)}
+    100%{transform:translateY(0) scale(1);box-shadow:0 0 0 rgba(160,95,10,0)}
+  }
+  @keyframes demo-dot{
+    0%{opacity:0;transform:scale(1.25)}
+    10%{opacity:1;transform:scale(1)}
+    32%{opacity:1;transform:scale(.92)}
+    78%{opacity:1;transform:scale(.92)}
+    92%,100%{opacity:0;transform:scale(1.1)}
+  }
+  /* チェック時の「ぷるん」：ゼリーみたいに揺れる（音はなし） */
+  li.item.purun .box{animation:purun .7s ease}
+  @keyframes purun{
+    0%{transform:rotate(-6deg) scale(.87,1.19)}
+    22%{transform:rotate(-6deg) scale(1.31,.85)}
+    42%{transform:rotate(-6deg) scale(.95,1.21)}
+    60%{transform:rotate(-6deg) scale(1.17,.99)}
+    78%{transform:rotate(-6deg) scale(1.03,1.10)}
+    100%{transform:rotate(-6deg) scale(1.06,1.06)}
   }
   li.item + li.item{border-top:2px dashed var(--line)}
   li.item.hidden-done{display:none}
-  .grip{
-    flex:none;width:40px;height:52px;border:none;background:transparent;border-radius:12px;
-    color:var(--ink-soft);opacity:.65;display:grid;place-items:center;padding:0;
-    cursor:grab;touch-action:none;-webkit-touch-callout:none;
-    user-select:none;-webkit-user-select:none;
-  }
-  .grip svg{width:20px;height:20px;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;fill:none;pointer-events:none}
-  .grip:hover,.grip:focus-visible{opacity:1;background:var(--yamabuki-pale);color:var(--ink)}
-  .grip:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
-  .grip:active{cursor:grabbing}
-  li.item.dragging{
-    background:var(--yamabuki-pale);border-top-color:transparent;
-    box-shadow:0 10px 22px rgba(180,120,20,.30);
-    position:relative;z-index:6;transition:none;
-  }
-  li.item.dragging .grip{opacity:1;color:var(--pink-deep)}
   html.is-dragging{scroll-behavior:auto}
   body.is-dragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
   label.check{
@@ -428,7 +470,13 @@
     font-weight:700;font-size:.88rem;color:var(--ink-soft);border-radius:14px;padding:8px 6px;
   }
   .link-btn:hover,.link-btn:focus-visible{background:var(--card);color:var(--ink)}
-  .note{margin:14px 6px 0;font-size:.8rem;color:var(--ink-soft);text-align:center;line-height:1.6;font-weight:500}
+  .note{margin:16px 6px 0;font-size:.8rem;color:var(--ink-soft);line-height:1.65;font-weight:500}
+  .note ul{list-style:none;margin:0;padding:0}
+  .note li{position:relative;padding-left:16px;margin-top:4px}
+  .note li::before{
+    content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;
+    background:var(--pink);opacity:.75;
+  }
 
   /* ---------- sticky add bar ---------- */
   .add-bar{
@@ -514,9 +562,9 @@
   .theme-btn:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
 
   /* ---------- item editing ---------- */
-  li.item .grip,li.item .del{width:38px}
+  li.item .del{width:40px;margin-left:2px}
   .edit-btn{
-    flex:none;width:38px;height:44px;border:none;background:transparent;border-radius:12px;
+    flex:none;width:40px;height:44px;border:none;background:transparent;border-radius:12px;
     color:var(--ink-soft);opacity:.55;display:grid;place-items:center;padding:0;
   }
   .edit-btn svg{width:19px;height:19px;stroke:currentColor;stroke-width:2.1;fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
@@ -846,14 +894,142 @@
     .manage-color-row{padding-left:2px}
   }
 
+
+  /* ---------- QR buttons / help / modals / update banner ---------- */
+  .qr-url-btn,.help-btn{
+    flex:none;width:44px;height:44px;border-radius:50%;padding:0;
+    display:grid;place-items:center;
+    background:var(--card);border:2.5px solid var(--line);color:var(--ink);
+    box-shadow:0 4px 0 rgba(245,168,0,.14);transition:transform .1s,background .15s;
+  }
+  .qr-url-btn:active,.help-btn:active{transform:scale(.93)}
+  .qr-url-btn:hover,.qr-url-btn:focus-visible,
+  .help-btn:hover,.help-btn:focus-visible{background:var(--yamabuki-pale)}
+  .qr-url-btn:focus-visible,.help-btn:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+  .qr-url-btn svg{width:22px;height:22px;fill:currentColor}
+  .help-btn{font-size:1.3rem;font-weight:800;line-height:1;color:var(--pink-deep)}
+  /* 狭い画面では「テーマ」の文字を省いて、？とQRボタンの場所を確保する */
+  @media (max-width:480px){
+    .theme-label{display:none}
+    .theme-row{gap:8px}
+    .theme-switch{margin-right:auto}
+  }
+  /* ---------- help (このアプリでできること) ---------- */
+  /* 件名の色は店の色テーマに左右されず、明るい／ダークどちらでも読める濃さにする */
+  .help-sheet{
+    /* 最初の文と、もと山吹色だった件名は、黄色だと見にくいため
+       ピンクにする。明るい表示では白地でも読める濃いピンクにし、
+       ふちどりは付けず、淡いピンクの影だけ控えめに添える */
+    --help-lead:#d6336c;
+    --help-main-pink:#d6336c;
+    --help-main-pink-edge:transparent;
+    --help-main-pink-stroke:0;
+    --help-main-pink-text-shadow:0 1px 0 rgba(255,227,236,.9);
+    --help-pink:#c2184f;
+    --help-mint:#0b6e50;
+    --help-sky:#0f639b;
+    --help-lavender:#5b3da8;
+  }
+  html[data-theme="dark"] .help-sheet{
+    --help-lead:#ff8fab;
+    --help-main-pink:#ff8fab;
+    --help-main-pink-edge:transparent;
+    --help-main-pink-stroke:0;
+    --help-main-pink-text-shadow:0 1px 0 rgba(0,0,0,.35);
+    --help-pink:#ff9eb5;
+    --help-mint:#6fe3bb;
+    --help-sky:#8fd3f7;
+    --help-lavender:#cbb6fa;
+  }
+  @media (prefers-color-scheme: dark){
+    html[data-theme="auto"] .help-sheet{
+      --help-lead:#ff8fab;
+      --help-main-pink:#ff8fab;
+      --help-main-pink-edge:transparent;
+      --help-main-pink-stroke:0;
+      --help-main-pink-text-shadow:0 1px 0 rgba(0,0,0,.35);
+      --help-pink:#ff9eb5;
+      --help-mint:#6fe3bb;
+      --help-sky:#8fd3f7;
+      --help-lavender:#cbb6fa;
+    }
+  }
+  .help-sheet h2{font-size:1.28rem;line-height:1.45}
+  .sheet p.help-lead{
+    margin:0 0 14px;font-size:1.02rem;font-weight:800;line-height:1.75;color:var(--help-lead);
+    -webkit-text-stroke:var(--help-main-pink-stroke) var(--help-main-pink-edge);
+    text-shadow:var(--help-main-pink-text-shadow);
+  }
+  .help-list{list-style:none;margin:0 0 16px;padding:0}
+  .help-list li{padding:11px 2px}
+  .help-list li + li{border-top:2px dashed var(--line)}
+  .help-heading{
+    display:flex;align-items:center;gap:8px;
+    margin:0 0 3px;font-size:1rem;font-weight:800;line-height:1.45;
+  }
+  .help-heading::before{
+    content:"";flex:none;width:9px;height:9px;border-radius:50%;background:currentColor;
+  }
+  .help-c-main-pink{
+    color:var(--help-main-pink);
+    -webkit-text-stroke:var(--help-main-pink-stroke) var(--help-main-pink-edge);
+    text-shadow:var(--help-main-pink-text-shadow);
+  }
+  .help-c-pink{color:var(--help-pink)}
+  .help-c-mint{color:var(--help-mint)}
+  .help-c-sky{color:var(--help-sky)}
+  .help-c-lavender{color:var(--help-lavender)}
+  .sheet .help-list p{
+    margin:0;font-size:.95rem;font-weight:500;line-height:1.7;color:var(--ink);
+  }
+  .sheet p.help-closing{
+    margin:0;font-size:.98rem;font-weight:800;line-height:1.7;color:var(--help-pink);
+  }
+  .store-btn.otsukai-btn{
+    background:var(--pink-pale);border-color:var(--pink);color:var(--ink);
+  }
+  .store-btn.otsukai-btn svg{flex:none;width:20px;height:20px;fill:var(--pink-deep)}
+  .qr-sheet{text-align:center}
+  .qr-sheet h2{font-size:1.3rem}
+  .qr-canvas{
+    display:block;margin:6px auto 4px;max-width:100%;height:auto;
+    border-radius:18px;background:#fff;
+  }
+  #urlQrCanvas{width:min(78vw,320px);border:3px solid var(--line)}
+  #otsukaiCanvas{width:min(100%,420px);box-shadow:0 10px 26px rgba(160,95,10,.22)}
+  .qr-url-text{
+    margin:10px 0 0;font-weight:800;font-size:.92rem;overflow-wrap:anywhere;
+  }
+  .sheet p.qr-note{margin:12px 0 0;font-size:.84rem;text-align:left}
+  .qr-too-big{
+    margin:8px 0 4px;padding:20px 16px;border-radius:20px;
+    background:var(--pink-pale);font-weight:800;line-height:1.7;font-size:1rem;
+  }
+  .qr-too-big .detail{display:block;margin-top:8px;font-size:.86rem;font-weight:700;color:var(--ink-soft)}
+  .update-banner{
+    position:fixed;left:50%;z-index:35;
+    top:calc(10px + max(env(safe-area-inset-top,0px),0px));
+    transform:translate(-50%,-16px);opacity:0;pointer-events:none;
+    display:flex;align-items:center;gap:6px;width:max-content;max-width:94vw;
+    background:var(--card);border:3px solid var(--pink);border-radius:999px;
+    padding:6px 8px 6px 18px;box-shadow:0 10px 26px rgba(120,50,0,.28);
+    transition:opacity .25s,transform .25s;
+  }
+  .update-banner.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .update-banner[hidden]{display:none}
+  .update-reload{
+    border:none;background:transparent;padding:8px 2px;min-height:40px;
+    font-weight:800;font-size:.92rem;color:var(--ink);text-align:left;
+  }
+  .update-dismiss{
+    flex:none;width:36px;height:36px;border:none;border-radius:50%;
+    background:var(--pink-pale);color:var(--pink-deep);
+    font-weight:800;font-size:1rem;line-height:1;
+  }
   @media (prefers-reduced-motion: reduce){
     *{transition:none !important;animation:none !important}
   }
 </style>
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-<link rel="apple-touch-icon" sizes="192x192" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#f7c873">
 </head>
 <body>
 <main class="wrap">
@@ -864,6 +1040,10 @@
       <button class="theme-btn" type="button" data-theme-choice="light" aria-pressed="true">明るい</button>
       <button class="theme-btn" type="button" data-theme-choice="dark" aria-pressed="false">ダーク</button>
     </div>
+    <button class="help-btn" id="helpBtn" type="button" aria-label="このアプリでできることを表示" aria-haspopup="dialog" title="このアプリでできること">？</button>
+    <button class="qr-url-btn" id="urlQrBtn" type="button" aria-label="アプリのURLのQRコードを表示" title="アプリのQRコード">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>
+    </button>
   </div>
 
   <div class="store-head">
@@ -899,11 +1079,16 @@
     <button class="btn" id="deletedBtn" type="button">✕した品物を戻す<span class="count-pill" id="deletedCount">0</span></button>
   </div>
   <div class="sub-actions">
-    <button class="link-btn" id="exportBtn">保存</button>
+    <button class="link-btn" id="exportBtn" type="button" aria-label="すべての店をまとめて保存" title="すべての店をまとめて保存">保存</button>
     <button class="link-btn" id="importBtn">読込</button>
     <button class="link-btn" id="restoreBtn">最初の36項目に戻す</button>
   </div>
-  <p class="note">上の店名ボタンでお店を切り替えられます。品物・順番・チェック・✕した品物は店ごとに別々です。店名を長押しすると、名前や色の変更・店ボタンの並び替え・店の削除ができます。店ごとに色を選ぶと、切り替えたときに見出しやボタンの色がその店の色になります。<br>≡ をドラッグで並び替え、鉛筆ボタンで名前の編集と「別の店へコピー」ができます。✕で消した品物は「✕した品物を戻す」から元の位置に戻せます。<br>入力した品目やチェックの状態は、この端末のブラウザ内だけに保存され、外部に送信されません。ページの利用状況を知るため、アクセス数だけを数えています。機種変更やバックアップには「保存」が便利です。</p>
+  <div class="note">
+    <ul>
+      <li>入力した品物やチェックの状態は、この端末のブラウザ内だけに保存され、外部に送信されません。</li>
+      <li>ページの利用状況を知るため、アクセス数だけを数えています。</li>
+    </ul>
+  </div>
 </main>
 
 <form class="add-bar" id="addForm">
@@ -950,6 +1135,71 @@
     <div id="storeSheetBody"></div>
   </div>
 </div>
+<div class="update-banner" id="updateBanner" hidden>
+  <button class="update-reload" id="updateReloadBtn" type="button">✦ 新しい版があります。タップで再読み込み</button>
+  <button class="update-dismiss" id="updateDismissBtn" type="button" aria-label="更新の案内を閉じる">×</button>
+</div>
+<div class="overlay" id="urlQrOverlay">
+  <div class="sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="urlQrTitle">
+    <h2 id="urlQrTitle" tabindex="-1">アプリのQRコード</h2>
+    <p>読み取ると「全部そろった！おかいものチェックリスト」が開きます。リストの内容は含まれません。</p>
+    <canvas class="qr-canvas" id="urlQrCanvas" role="img" aria-label="アプリのURLのQRコード"></canvas>
+    <p class="qr-url-text">https://mi2t-apps.github.io/shopping-checklist/</p>
+    <div class="row">
+      <button class="btn primary" id="closeUrlQrBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="otsukaiOverlay">
+  <div class="sheet qr-sheet" role="dialog" aria-modal="true" aria-labelledby="otsukaiTitle">
+    <h2 id="otsukaiTitle" tabindex="-1">おつかいQR</h2>
+    <p id="otsukaiDesc"></p>
+    <canvas class="qr-canvas" id="otsukaiCanvas" role="img" aria-label="おつかいQRの画像"></canvas>
+    <div class="qr-too-big" id="otsukaiTooBig" hidden></div>
+    <p class="qr-note" id="otsukaiNote"></p>
+    <div class="row" id="otsukaiButtons">
+      <button class="btn primary" id="otsukaiSaveBtn" type="button">画像を保存</button>
+      <button class="btn" id="otsukaiShareBtn" type="button">共有する</button>
+      <button class="btn" id="closeOtsukaiBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="helpOverlay">
+  <div class="sheet help-sheet" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <h2 id="helpTitle" tabindex="-1">全部そろった！おかいものチェックリスト</h2>
+    <p class="help-lead">いつものお店で歩く順番に品物を並べておけば、一筆書きで回りながら買えるよ。</p>
+    <ul class="help-list">
+      <li>
+        <h3 class="help-heading help-c-main-pink">お店ごとに分ける</h3>
+        <p>お店ごとにリストを分けられます。店名を長押しすると、店の名前の変更や店の削除、店の順番変更ができます。</p>
+      </li>
+      <li>
+        <h3 class="help-heading help-c-pink">歩く順に並べる</h3>
+        <p>品物を長押しすると、品物をお店で通る順番に並び替えられます。</p>
+      </li>
+      <li>
+        <h3 class="help-heading help-c-mint">消しても戻せる</h3>
+        <p>✕した品物は、あとから戻せます。鉛筆マークを押すと、品物を編集することもできます。</p>
+      </li>
+      <li>
+        <h3 class="help-heading help-c-sky">おつかいQR</h3>
+        <p>「おつかいQR」で、今のお店のリストを家族や友だちに渡せます。読み取った側では、そのリストが新しいお店として追加されます。品物が多すぎる場合は、リストを分けて渡してください。</p>
+      </li>
+      <li>
+        <h3 class="help-heading help-c-lavender">アプリを共有</h3>
+        <p>右上のQRコードで、このアプリ自体を共有できます。</p>
+      </li>
+      <li>
+        <h3 class="help-heading help-c-main-pink">保存と読込</h3>
+        <p>「保存」を押すと、すべての店のリストをまとめて保存できます。保存したファイルは、機種変更やバックアップに使えます。読込すると、今のリスト全体が保存した内容に置き換わります。</p>
+      </li>
+    </ul>
+    <p class="help-closing">品物を全部チェックできたら、気持ちよくお買い物完了だよ。</p>
+    <div class="row">
+      <button class="btn primary" id="closeHelpBtn" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
 <div class="same-name" id="sameNamePrompt" role="status" aria-live="polite" hidden>
   <p class="same-name-text" id="sameNameText"></p>
   <div class="same-name-actions" id="sameNameActions"></div>
@@ -976,6 +1226,7 @@
   </div>
 </div>
 
+<script src="data:application/javascript;base64,LyogUVLjgrPjg7zjg4nnlJ/miJA6IHFyY29kZS1nZW5lcmF0b3IgYnkgS2F6dWhpa28gQXJhc2UgKE1JVCBMaWNlbnNlKSDjgpLlkIzmorHjgIIKICAg6Kqk44KK6KiC5q2j44Os44OZ44Or44Gv5Lit77yITe+8ieOBp+S9v+OBhuOAgiAqLwp2YXIgcXJjb2RlPWZ1bmN0aW9uKCl7ZnVuY3Rpb24gaSh0LHIpe2Z1bmN0aW9uIGEodCxyKXtnPWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj1uZXcgQXJyYXkodCksZT0wO2U8dDtlKz0xKXtyW2VdPW5ldyBBcnJheSh0KTtmb3IodmFyIG49MDtuPHQ7bis9MSlyW2VdW25dPW51bGx9cmV0dXJuIHJ9KGw9NCp1KzE3KSxlKDAsMCksZShsLTcsMCksZSgwLGwtNyksaSgpLG8oKSx2KHQsciksNzw9dSYmaCh0KSxudWxsPT1uJiYobj13KHUsZixjKSksZChuLHIpfXZhciB1PXQsZj15W3JdLGc9bnVsbCxsPTAsbj1udWxsLGM9W10scz17fSxlPWZ1bmN0aW9uKHQscil7Zm9yKHZhciBlPS0xO2U8PTc7ZSs9MSlpZighKHQrZTw9LTF8fGw8PXQrZSkpZm9yKHZhciBuPS0xO248PTc7bis9MSlyK248PS0xfHxsPD1yK258fChnW3QrZV1bcituXT0wPD1lJiZlPD02JiYoMD09bnx8Nj09bil8fDA8PW4mJm48PTYmJigwPT1lfHw2PT1lKXx8Mjw9ZSYmZTw9NCYmMjw9biYmbjw9NCl9LG89ZnVuY3Rpb24oKXtmb3IodmFyIHQ9ODt0PGwtODt0Kz0xKW51bGw9PWdbdF1bNl0mJihnW3RdWzZdPXQlMj09MCk7Zm9yKHZhciByPTg7cjxsLTg7cis9MSludWxsPT1nWzZdW3JdJiYoZ1s2XVtyXT1yJTI9PTApfSxpPWZ1bmN0aW9uKCl7Zm9yKHZhciB0PUIuZ2V0UGF0dGVyblBvc2l0aW9uKHUpLHI9MDtyPHQubGVuZ3RoO3IrPTEpZm9yKHZhciBlPTA7ZTx0Lmxlbmd0aDtlKz0xKXt2YXIgbj10W3JdLG89dFtlXTtpZihudWxsPT1nW25dW29dKWZvcih2YXIgaT0tMjtpPD0yO2krPTEpZm9yKHZhciBhPS0yO2E8PTI7YSs9MSlnW24raV1bbythXT0tMj09aXx8Mj09aXx8LTI9PWF8fDI9PWF8fDA9PWkmJjA9PWF9fSxoPWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj1CLmdldEJDSFR5cGVOdW1iZXIodSksZT0wO2U8MTg7ZSs9MSl7dmFyIG49IXQmJjE9PShyPj5lJjEpO2dbTWF0aC5mbG9vcihlLzMpXVtlJTMrbC04LTNdPW59Zm9yKGU9MDtlPDE4O2UrPTEpe249IXQmJjE9PShyPj5lJjEpO2dbZSUzK2wtOC0zXVtNYXRoLmZsb29yKGUvMyldPW59fSx2PWZ1bmN0aW9uKHQscil7Zm9yKHZhciBlPWY8PDN8cixuPUIuZ2V0QkNIVHlwZUluZm8oZSksbz0wO288MTU7bys9MSl7dmFyIGk9IXQmJjE9PShuPj5vJjEpO288Nj9nW29dWzhdPWk6bzw4P2dbbysxXVs4XT1pOmdbbC0xNStvXVs4XT1pfWZvcihvPTA7bzwxNTtvKz0xKXtpPSF0JiYxPT0obj4+byYxKTtvPDg/Z1s4XVtsLW8tMV09aTpvPDk/Z1s4XVsxNS1vLTErMV09aTpnWzhdWzE1LW8tMV09aX1nW2wtOF1bOF09IXR9LGQ9ZnVuY3Rpb24odCxyKXtmb3IodmFyIGU9LTEsbj1sLTEsbz03LGk9MCxhPUIuZ2V0TWFza0Z1bmN0aW9uKHIpLHU9bC0xOzA8dTt1LT0yKWZvcig2PT11JiYodS09MSk7Oyl7Zm9yKHZhciBmPTA7ZjwyO2YrPTEpaWYobnVsbD09Z1tuXVt1LWZdKXt2YXIgYz0hMTtpPHQubGVuZ3RoJiYoYz0xPT0odFtpXT4+Pm8mMSkpLGEobix1LWYpJiYoYz0hYyksZ1tuXVt1LWZdPWMsLTE9PShvLT0xKSYmKGkrPTEsbz03KX1pZigobis9ZSk8MHx8bDw9bil7bi09ZSxlPS1lO2JyZWFrfX19LHc9ZnVuY3Rpb24odCxyLGUpe2Zvcih2YXIgbj1iLmdldFJTQmxvY2tzKHQsciksbz1NKCksaT0wO2k8ZS5sZW5ndGg7aSs9MSl7dmFyIGE9ZVtpXTtvLnB1dChhLmdldE1vZGUoKSw0KSxvLnB1dChhLmdldExlbmd0aCgpLEIuZ2V0TGVuZ3RoSW5CaXRzKGEuZ2V0TW9kZSgpLHQpKSxhLndyaXRlKG8pfXZhciB1PTA7Zm9yKGk9MDtpPG4ubGVuZ3RoO2krPTEpdSs9bltpXS5kYXRhQ291bnQ7aWYoby5nZXRMZW5ndGhJbkJpdHMoKT44KnUpdGhyb3ciY29kZSBsZW5ndGggb3ZlcmZsb3cuICgiK28uZ2V0TGVuZ3RoSW5CaXRzKCkrIj4iKzgqdSsiKSI7Zm9yKG8uZ2V0TGVuZ3RoSW5CaXRzKCkrNDw9OCp1JiZvLnB1dCgwLDQpO28uZ2V0TGVuZ3RoSW5CaXRzKCklOCE9MDspby5wdXRCaXQoITEpO2Zvcig7IShvLmdldExlbmd0aEluQml0cygpPj04KnV8fChvLnB1dCgyMzYsOCksby5nZXRMZW5ndGhJbkJpdHMoKT49OCp1KSk7KW8ucHV0KDE3LDgpO3JldHVybiBmdW5jdGlvbih0LHIpe2Zvcih2YXIgZT0wLG49MCxvPTAsaT1uZXcgQXJyYXkoci5sZW5ndGgpLGE9bmV3IEFycmF5KHIubGVuZ3RoKSx1PTA7dTxyLmxlbmd0aDt1Kz0xKXt2YXIgZj1yW3VdLmRhdGFDb3VudCxjPXJbdV0udG90YWxDb3VudC1mO249TWF0aC5tYXgobixmKSxvPU1hdGgubWF4KG8sYyksaVt1XT1uZXcgQXJyYXkoZik7Zm9yKHZhciBnPTA7ZzxpW3VdLmxlbmd0aDtnKz0xKWlbdV1bZ109MjU1JnQuZ2V0QnVmZmVyKClbZytlXTtlKz1mO3ZhciBsPUIuZ2V0RXJyb3JDb3JyZWN0UG9seW5vbWlhbChjKSxoPUMoaVt1XSxsLmdldExlbmd0aCgpLTEpLm1vZChsKTthW3VdPW5ldyBBcnJheShsLmdldExlbmd0aCgpLTEpO2ZvcihnPTA7ZzxhW3VdLmxlbmd0aDtnKz0xKXt2YXIgcz1nK2guZ2V0TGVuZ3RoKCktYVt1XS5sZW5ndGg7YVt1XVtnXT0wPD1zP2guZ2V0QXQocyk6MH19dmFyIHY9MDtmb3IoZz0wO2c8ci5sZW5ndGg7Zys9MSl2Kz1yW2ddLnRvdGFsQ291bnQ7dmFyIGQ9bmV3IEFycmF5KHYpLHc9MDtmb3IoZz0wO2c8bjtnKz0xKWZvcih1PTA7dTxyLmxlbmd0aDt1Kz0xKWc8aVt1XS5sZW5ndGgmJihkW3ddPWlbdV1bZ10sdys9MSk7Zm9yKGc9MDtnPG87Zys9MSlmb3IodT0wO3U8ci5sZW5ndGg7dSs9MSlnPGFbdV0ubGVuZ3RoJiYoZFt3XT1hW3VdW2ddLHcrPTEpO3JldHVybiBkfShvLG4pfTtzLmFkZERhdGE9ZnVuY3Rpb24odCxyKXt2YXIgZT1udWxsO3N3aXRjaChyPXJ8fCJCeXRlIil7Y2FzZSJOdW1lcmljIjplPXgodCk7YnJlYWs7Y2FzZSJBbHBoYW51bWVyaWMiOmU9bSh0KTticmVhaztjYXNlIkJ5dGUiOmU9TCh0KTticmVhaztjYXNlIkthbmppIjplPUQodCk7YnJlYWs7ZGVmYXVsdDp0aHJvdyJtb2RlOiIrcn1jLnB1c2goZSksbj1udWxsfSxzLmlzRGFyaz1mdW5jdGlvbih0LHIpe2lmKHQ8MHx8bDw9dHx8cjwwfHxsPD1yKXRocm93IHQrIiwiK3I7cmV0dXJuIGdbdF1bcl19LHMuZ2V0TW9kdWxlQ291bnQ9ZnVuY3Rpb24oKXtyZXR1cm4gbH0scy5tYWtlPWZ1bmN0aW9uKCl7aWYodTwxKXtmb3IodmFyIHQ9MTt0PDQwO3QrKyl7Zm9yKHZhciByPWIuZ2V0UlNCbG9ja3ModCxmKSxlPU0oKSxuPTA7bjxjLmxlbmd0aDtuKyspe3ZhciBvPWNbbl07ZS5wdXQoby5nZXRNb2RlKCksNCksZS5wdXQoby5nZXRMZW5ndGgoKSxCLmdldExlbmd0aEluQml0cyhvLmdldE1vZGUoKSx0KSksby53cml0ZShlKX12YXIgaT0wO2ZvcihuPTA7bjxyLmxlbmd0aDtuKyspaSs9cltuXS5kYXRhQ291bnQ7aWYoZS5nZXRMZW5ndGhJbkJpdHMoKTw9OCppKWJyZWFrfXU9dH1hKCExLGZ1bmN0aW9uKCl7Zm9yKHZhciB0PTAscj0wLGU9MDtlPDg7ZSs9MSl7YSghMCxlKTt2YXIgbj1CLmdldExvc3RQb2ludChzKTsoMD09ZXx8bjx0KSYmKHQ9bixyPWUpfXJldHVybiByfSgpKX0scy5jcmVhdGVUYWJsZVRhZz1mdW5jdGlvbih0LHIpe3Q9dHx8Mjt2YXIgZT0iIjtlKz0nPHRhYmxlIHN0eWxlPSInLGUrPSIgYm9yZGVyLXdpZHRoOiAwcHg7IGJvcmRlci1zdHlsZTogbm9uZTsiLGUrPSIgYm9yZGVyLWNvbGxhcHNlOiBjb2xsYXBzZTsiLGUrPSIgcGFkZGluZzogMHB4OyBtYXJnaW46ICIrKHI9dm9pZCAwPT09cj80KnQ6cikrInB4OyIsZSs9JyI+JyxlKz0iPHRib2R5PiI7Zm9yKHZhciBuPTA7bjxzLmdldE1vZHVsZUNvdW50KCk7bis9MSl7ZSs9Ijx0cj4iO2Zvcih2YXIgbz0wO288cy5nZXRNb2R1bGVDb3VudCgpO28rPTEpZSs9Jzx0ZCBzdHlsZT0iJyxlKz0iIGJvcmRlci13aWR0aDogMHB4OyBib3JkZXItc3R5bGU6IG5vbmU7IixlKz0iIGJvcmRlci1jb2xsYXBzZTogY29sbGFwc2U7IixlKz0iIHBhZGRpbmc6IDBweDsgbWFyZ2luOiAwcHg7IixlKz0iIHdpZHRoOiAiK3QrInB4OyIsZSs9IiBoZWlnaHQ6ICIrdCsicHg7IixlKz0iIGJhY2tncm91bmQtY29sb3I6ICIsZSs9cy5pc0RhcmsobixvKT8iIzAwMDAwMCI6IiNmZmZmZmYiLGUrPSI7IixlKz0nIi8+JztlKz0iPC90cj4ifXJldHVybiBlKz0iPC90Ym9keT4iLGUrPSI8L3RhYmxlPiJ9LHMuY3JlYXRlU3ZnVGFnPWZ1bmN0aW9uKHQscixlLG4pe3ZhciBvPXt9OyJvYmplY3QiPT10eXBlb2YgdCYmKHQ9KG89dCkuY2VsbFNpemUscj1vLm1hcmdpbixlPW8uYWx0LG49by50aXRsZSksdD10fHwyLHI9dm9pZCAwPT09cj80KnQ6ciwoZT0ic3RyaW5nIj09dHlwZW9mIGU/e3RleHQ6ZX06ZXx8e30pLnRleHQ9ZS50ZXh0fHxudWxsLGUuaWQ9ZS50ZXh0P2UuaWR8fCJxcmNvZGUtZGVzY3JpcHRpb24iOm51bGwsKG49InN0cmluZyI9PXR5cGVvZiBuP3t0ZXh0Om59Om58fHt9KS50ZXh0PW4udGV4dHx8bnVsbCxuLmlkPW4udGV4dD9uLmlkfHwicXJjb2RlLXRpdGxlIjpudWxsO3ZhciBpLGEsdSxmLGM9cy5nZXRNb2R1bGVDb3VudCgpKnQrMipyLGc9IiI7Zm9yKGY9ImwiK3QrIiwwIDAsIit0KyIgLSIrdCsiLDAgMCwtIit0KyJ6ICIsZys9JzxzdmcgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciJyxnKz1vLnNjYWxhYmxlPyIiOicgd2lkdGg9IicrYysncHgiIGhlaWdodD0iJytjKydweCInLGcrPScgdmlld0JveD0iMCAwICcrYysiICIrYysnIiAnLGcrPScgcHJlc2VydmVBc3BlY3RSYXRpbz0ieE1pbllNaW4gbWVldCInLGcrPW4udGV4dHx8ZS50ZXh0Pycgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9IicrcChbbi5pZCxlLmlkXS5qb2luKCIgIikudHJpbSgpKSsnIic6IiIsZys9Ij4iLGcrPW4udGV4dD8nPHRpdGxlIGlkPSInK3Aobi5pZCkrJyI+JytwKG4udGV4dCkrIjwvdGl0bGU+IjoiIixnKz1lLnRleHQ/JzxkZXNjcmlwdGlvbiBpZD0iJytwKGUuaWQpKyciPicrcChlLnRleHQpKyI8L2Rlc2NyaXB0aW9uPiI6IiIsZys9JzxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9IndoaXRlIiBjeD0iMCIgY3k9IjAiLz4nLGcrPSc8cGF0aCBkPSInLGE9MDthPHMuZ2V0TW9kdWxlQ291bnQoKTthKz0xKWZvcih1PWEqdCtyLGk9MDtpPHMuZ2V0TW9kdWxlQ291bnQoKTtpKz0xKXMuaXNEYXJrKGEsaSkmJihnKz0iTSIrKGkqdCtyKSsiLCIrdStmKTtyZXR1cm4gZys9JyIgc3Ryb2tlPSJ0cmFuc3BhcmVudCIgZmlsbD0iYmxhY2siLz4nLGcrPSI8L3N2Zz4ifSxzLmNyZWF0ZURhdGFVUkw9ZnVuY3Rpb24obyx0KXtvPW98fDIsdD12b2lkIDA9PT10PzQqbzp0O3ZhciByPXMuZ2V0TW9kdWxlQ291bnQoKSpvKzIqdCxpPXQsYT1yLXQ7cmV0dXJuIEkocixyLGZ1bmN0aW9uKHQscil7aWYoaTw9dCYmdDxhJiZpPD1yJiZyPGEpe3ZhciBlPU1hdGguZmxvb3IoKHQtaSkvbyksbj1NYXRoLmZsb29yKChyLWkpL28pO3JldHVybiBzLmlzRGFyayhuLGUpPzA6MX1yZXR1cm4gMX0pfSxzLmNyZWF0ZUltZ1RhZz1mdW5jdGlvbih0LHIsZSl7dD10fHwyLHI9dm9pZCAwPT09cj80KnQ6cjt2YXIgbj1zLmdldE1vZHVsZUNvdW50KCkqdCsyKnIsbz0iIjtyZXR1cm4gbys9IjxpbWciLG8rPScgc3JjPSInLG8rPXMuY3JlYXRlRGF0YVVSTCh0LHIpLG8rPSciJyxvKz0nIHdpZHRoPSInLG8rPW4sbys9JyInLG8rPScgaGVpZ2h0PSInLG8rPW4sbys9JyInLGUmJihvKz0nIGFsdD0iJyxvKz1wKGUpLG8rPSciJyksbys9Ii8+In07dmFyIHA9ZnVuY3Rpb24odCl7Zm9yKHZhciByPSIiLGU9MDtlPHQubGVuZ3RoO2UrPTEpe3ZhciBuPXQuY2hhckF0KGUpO3N3aXRjaChuKXtjYXNlIjwiOnIrPSImbHQ7IjticmVhaztjYXNlIj4iOnIrPSImZ3Q7IjticmVhaztjYXNlIiYiOnIrPSImYW1wOyI7YnJlYWs7Y2FzZSciJzpyKz0iJnF1b3Q7IjticmVhaztkZWZhdWx0OnIrPW59fXJldHVybiByfTtyZXR1cm4gcy5jcmVhdGVBU0NJST1mdW5jdGlvbih0LHIpe2lmKCh0PXR8fDEpPDIpcmV0dXJuIGZ1bmN0aW9uKHQpe3Q9dm9pZCAwPT09dD8yOnQ7dmFyIHIsZSxuLG8saSxhPTEqcy5nZXRNb2R1bGVDb3VudCgpKzIqdCx1PXQsZj1hLXQsYz17IuKWiOKWiCI6IuKWiCIsIuKWiCAiOiLiloAiLCIg4paIIjoi4paEIiwiICAiOiIgIn0sZz17IuKWiOKWiCI6IuKWgCIsIuKWiCAiOiLiloAiLCIg4paIIjoiICIsIiAgIjoiICJ9LGw9IiI7Zm9yKHI9MDtyPGE7cis9Mil7Zm9yKG49TWF0aC5mbG9vcigoci11KS8xKSxvPU1hdGguZmxvb3IoKHIrMS11KS8xKSxlPTA7ZTxhO2UrPTEpaT0i4paIIix1PD1lJiZlPGYmJnU8PXImJnI8ZiYmcy5pc0RhcmsobixNYXRoLmZsb29yKChlLXUpLzEpKSYmKGk9IiAiKSx1PD1lJiZlPGYmJnU8PXIrMSYmcisxPGYmJnMuaXNEYXJrKG8sTWF0aC5mbG9vcigoZS11KS8xKSk/aSs9IiAiOmkrPSLilogiLGwrPXQ8MSYmZjw9cisxP2dbaV06Y1tpXTtsKz0iXG4ifXJldHVybiBhJTImJjA8dD9sLnN1YnN0cmluZygwLGwubGVuZ3RoLWEtMSkrQXJyYXkoMSthKS5qb2luKCLiloAiKTpsLnN1YnN0cmluZygwLGwubGVuZ3RoLTEpfShyKTt0LT0xLHI9dm9pZCAwPT09cj8yKnQ6cjt2YXIgZSxuLG8saSxhPXMuZ2V0TW9kdWxlQ291bnQoKSp0KzIqcix1PXIsZj1hLXIsYz1BcnJheSh0KzEpLmpvaW4oIuKWiOKWiCIpLGc9QXJyYXkodCsxKS5qb2luKCIgICIpLGw9IiIsaD0iIjtmb3IoZT0wO2U8YTtlKz0xKXtmb3Iobz1NYXRoLmZsb29yKChlLXUpL3QpLGg9IiIsbj0wO248YTtuKz0xKWk9MSx1PD1uJiZuPGYmJnU8PWUmJmU8ZiYmcy5pc0RhcmsobyxNYXRoLmZsb29yKChuLXUpL3QpKSYmKGk9MCksaCs9aT9jOmc7Zm9yKG89MDtvPHQ7bys9MSlsKz1oKyJcbiJ9cmV0dXJuIGwuc3Vic3RyaW5nKDAsbC5sZW5ndGgtMSl9LHMucmVuZGVyVG8yZENvbnRleHQ9ZnVuY3Rpb24odCxyKXtyPXJ8fDI7Zm9yKHZhciBlPXMuZ2V0TW9kdWxlQ291bnQoKSxuPTA7bjxlO24rKylmb3IodmFyIG89MDtvPGU7bysrKXQuZmlsbFN0eWxlPXMuaXNEYXJrKG4sbyk/ImJsYWNrIjoid2hpdGUiLHQuZmlsbFJlY3QobipyLG8qcixyLHIpfSxzfWkuc3RyaW5nVG9CeXRlcz0oaS5zdHJpbmdUb0J5dGVzRnVuY3M9e2RlZmF1bHQ6ZnVuY3Rpb24odCl7Zm9yKHZhciByPVtdLGU9MDtlPHQubGVuZ3RoO2UrPTEpe3ZhciBuPXQuY2hhckNvZGVBdChlKTtyLnB1c2goMjU1Jm4pfXJldHVybiByfX0pLmRlZmF1bHQsaS5jcmVhdGVTdHJpbmdUb0J5dGVzPWZ1bmN0aW9uKHUsZil7dmFyIGk9ZnVuY3Rpb24oKXtmdW5jdGlvbiB0KCl7dmFyIHQ9ci5yZWFkKCk7aWYoLTE9PXQpdGhyb3ciZW9mIjtyZXR1cm4gdH1mb3IodmFyIHI9Uyh1KSxlPTAsbj17fTs7KXt2YXIgbz1yLnJlYWQoKTtpZigtMT09bylicmVhazt2YXIgaT10KCksYT10KCk8PDh8dCgpO25bU3RyaW5nLmZyb21DaGFyQ29kZShvPDw4fGkpXT1hLGUrPTF9aWYoZSE9Zil0aHJvdyBlKyIgIT0gIitmO3JldHVybiBufSgpLGE9Ij8iLmNoYXJDb2RlQXQoMCk7cmV0dXJuIGZ1bmN0aW9uKHQpe2Zvcih2YXIgcj1bXSxlPTA7ZTx0Lmxlbmd0aDtlKz0xKXt2YXIgbj10LmNoYXJDb2RlQXQoZSk7aWYobjwxMjgpci5wdXNoKG4pO2Vsc2V7dmFyIG89aVt0LmNoYXJBdChlKV07Im51bWJlciI9PXR5cGVvZiBvPygyNTUmbyk9PW8/ci5wdXNoKG8pOihyLnB1c2gobz4+PjgpLHIucHVzaCgyNTUmbykpOnIucHVzaChhKX19cmV0dXJuIHJ9fTt2YXIgcix0LGE9MSx1PTIsbz00LGY9OCx5PXtMOjEsTTowLFE6MyxIOjJ9LGU9MCxuPTEsYz0yLGc9MyxsPTQsaD01LHM9Nix2PTcsQj0ocj1bW10sWzYsMThdLFs2LDIyXSxbNiwyNl0sWzYsMzBdLFs2LDM0XSxbNiwyMiwzOF0sWzYsMjQsNDJdLFs2LDI2LDQ2XSxbNiwyOCw1MF0sWzYsMzAsNTRdLFs2LDMyLDU4XSxbNiwzNCw2Ml0sWzYsMjYsNDYsNjZdLFs2LDI2LDQ4LDcwXSxbNiwyNiw1MCw3NF0sWzYsMzAsNTQsNzhdLFs2LDMwLDU2LDgyXSxbNiwzMCw1OCw4Nl0sWzYsMzQsNjIsOTBdLFs2LDI4LDUwLDcyLDk0XSxbNiwyNiw1MCw3NCw5OF0sWzYsMzAsNTQsNzgsMTAyXSxbNiwyOCw1NCw4MCwxMDZdLFs2LDMyLDU4LDg0LDExMF0sWzYsMzAsNTgsODYsMTE0XSxbNiwzNCw2Miw5MCwxMThdLFs2LDI2LDUwLDc0LDk4LDEyMl0sWzYsMzAsNTQsNzgsMTAyLDEyNl0sWzYsMjYsNTIsNzgsMTA0LDEzMF0sWzYsMzAsNTYsODIsMTA4LDEzNF0sWzYsMzQsNjAsODYsMTEyLDEzOF0sWzYsMzAsNTgsODYsMTE0LDE0Ml0sWzYsMzQsNjIsOTAsMTE4LDE0Nl0sWzYsMzAsNTQsNzgsMTAyLDEyNiwxNTBdLFs2LDI0LDUwLDc2LDEwMiwxMjgsMTU0XSxbNiwyOCw1NCw4MCwxMDYsMTMyLDE1OF0sWzYsMzIsNTgsODQsMTEwLDEzNiwxNjJdLFs2LDI2LDU0LDgyLDExMCwxMzgsMTY2XSxbNiwzMCw1OCw4NiwxMTQsMTQyLDE3MF1dLCh0PXt9KS5nZXRCQ0hUeXBlSW5mbz1mdW5jdGlvbih0KXtmb3IodmFyIHI9dDw8MTA7MDw9ZChyKS1kKDEzMzUpOylyXj0xMzM1PDxkKHIpLWQoMTMzNSk7cmV0dXJuIDIxNTIyXih0PDwxMHxyKX0sdC5nZXRCQ0hUeXBlTnVtYmVyPWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj10PDwxMjswPD1kKHIpLWQoNzk3Myk7KXJePTc5NzM8PGQociktZCg3OTczKTtyZXR1cm4gdDw8MTJ8cn0sdC5nZXRQYXR0ZXJuUG9zaXRpb249ZnVuY3Rpb24odCl7cmV0dXJuIHJbdC0xXX0sdC5nZXRNYXNrRnVuY3Rpb249ZnVuY3Rpb24odCl7c3dpdGNoKHQpe2Nhc2UgZTpyZXR1cm4gZnVuY3Rpb24odCxyKXtyZXR1cm4odCtyKSUyPT0wfTtjYXNlIG46cmV0dXJuIGZ1bmN0aW9uKHQscil7cmV0dXJuIHQlMj09MH07Y2FzZSBjOnJldHVybiBmdW5jdGlvbih0LHIpe3JldHVybiByJTM9PTB9O2Nhc2UgZzpyZXR1cm4gZnVuY3Rpb24odCxyKXtyZXR1cm4odCtyKSUzPT0wfTtjYXNlIGw6cmV0dXJuIGZ1bmN0aW9uKHQscil7cmV0dXJuKE1hdGguZmxvb3IodC8yKStNYXRoLmZsb29yKHIvMykpJTI9PTB9O2Nhc2UgaDpyZXR1cm4gZnVuY3Rpb24odCxyKXtyZXR1cm4gdCpyJTIrdCpyJTM9PTB9O2Nhc2UgczpyZXR1cm4gZnVuY3Rpb24odCxyKXtyZXR1cm4odCpyJTIrdCpyJTMpJTI9PTB9O2Nhc2UgdjpyZXR1cm4gZnVuY3Rpb24odCxyKXtyZXR1cm4odCpyJTMrKHQrciklMiklMj09MH07ZGVmYXVsdDp0aHJvdyJiYWQgbWFza1BhdHRlcm46Iit0fX0sdC5nZXRFcnJvckNvcnJlY3RQb2x5bm9taWFsPWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj1DKFsxXSwwKSxlPTA7ZTx0O2UrPTEpcj1yLm11bHRpcGx5KEMoWzEsdy5nZXhwKGUpXSwwKSk7cmV0dXJuIHJ9LHQuZ2V0TGVuZ3RoSW5CaXRzPWZ1bmN0aW9uKHQscil7aWYoMTw9ciYmcjwxMClzd2l0Y2godCl7Y2FzZSBhOnJldHVybiAxMDtjYXNlIHU6cmV0dXJuIDk7Y2FzZSBvOmNhc2UgZjpyZXR1cm4gODtkZWZhdWx0OnRocm93Im1vZGU6Iit0fWVsc2UgaWYocjwyNylzd2l0Y2godCl7Y2FzZSBhOnJldHVybiAxMjtjYXNlIHU6cmV0dXJuIDExO2Nhc2UgbzpyZXR1cm4gMTY7Y2FzZSBmOnJldHVybiAxMDtkZWZhdWx0OnRocm93Im1vZGU6Iit0fWVsc2V7aWYoIShyPDQxKSl0aHJvdyJ0eXBlOiIrcjtzd2l0Y2godCl7Y2FzZSBhOnJldHVybiAxNDtjYXNlIHU6cmV0dXJuIDEzO2Nhc2UgbzpyZXR1cm4gMTY7Y2FzZSBmOnJldHVybiAxMjtkZWZhdWx0OnRocm93Im1vZGU6Iit0fX19LHQuZ2V0TG9zdFBvaW50PWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj10LmdldE1vZHVsZUNvdW50KCksZT0wLG49MDtuPHI7bis9MSlmb3IodmFyIG89MDtvPHI7bys9MSl7Zm9yKHZhciBpPTAsYT10LmlzRGFyayhuLG8pLHU9LTE7dTw9MTt1Kz0xKWlmKCEobit1PDB8fHI8PW4rdSkpZm9yKHZhciBmPS0xO2Y8PTE7Zis9MSlvK2Y8MHx8cjw9bytmfHwwPT11JiYwPT1mfHxhPT10LmlzRGFyayhuK3UsbytmKSYmKGkrPTEpOzU8aSYmKGUrPTMraS01KX1mb3Iobj0wO248ci0xO24rPTEpZm9yKG89MDtvPHItMTtvKz0xKXt2YXIgYz0wO3QuaXNEYXJrKG4sbykmJihjKz0xKSx0LmlzRGFyayhuKzEsbykmJihjKz0xKSx0LmlzRGFyayhuLG8rMSkmJihjKz0xKSx0LmlzRGFyayhuKzEsbysxKSYmKGMrPTEpLDAhPWMmJjQhPWN8fChlKz0zKX1mb3Iobj0wO248cjtuKz0xKWZvcihvPTA7bzxyLTY7bys9MSl0LmlzRGFyayhuLG8pJiYhdC5pc0RhcmsobixvKzEpJiZ0LmlzRGFyayhuLG8rMikmJnQuaXNEYXJrKG4sbyszKSYmdC5pc0RhcmsobixvKzQpJiYhdC5pc0RhcmsobixvKzUpJiZ0LmlzRGFyayhuLG8rNikmJihlKz00MCk7Zm9yKG89MDtvPHI7bys9MSlmb3Iobj0wO248ci02O24rPTEpdC5pc0RhcmsobixvKSYmIXQuaXNEYXJrKG4rMSxvKSYmdC5pc0RhcmsobisyLG8pJiZ0LmlzRGFyayhuKzMsbykmJnQuaXNEYXJrKG4rNCxvKSYmIXQuaXNEYXJrKG4rNSxvKSYmdC5pc0Rhcmsobis2LG8pJiYoZSs9NDApO3ZhciBnPTA7Zm9yKG89MDtvPHI7bys9MSlmb3Iobj0wO248cjtuKz0xKXQuaXNEYXJrKG4sbykmJihnKz0xKTtyZXR1cm4gZSs9TWF0aC5hYnMoMTAwKmcvci9yLTUwKS81KjEwfSx0KTtmdW5jdGlvbiBkKHQpe2Zvcih2YXIgcj0wOzAhPXQ7KXIrPTEsdD4+Pj0xO3JldHVybiByfXZhciB3PWZ1bmN0aW9uKCl7Zm9yKHZhciByPW5ldyBBcnJheSgyNTYpLGU9bmV3IEFycmF5KDI1NiksdD0wO3Q8ODt0Kz0xKXJbdF09MTw8dDtmb3IodD04O3Q8MjU2O3QrPTEpclt0XT1yW3QtNF1eclt0LTVdXnJbdC02XV5yW3QtOF07Zm9yKHQ9MDt0PDI1NTt0Kz0xKWVbclt0XV09dDt2YXIgbj17Z2xvZzpmdW5jdGlvbih0KXtpZih0PDEpdGhyb3ciZ2xvZygiK3QrIikiO3JldHVybiBlW3RdfSxnZXhwOmZ1bmN0aW9uKHQpe2Zvcig7dDwwOyl0Kz0yNTU7Zm9yKDsyNTY8PXQ7KXQtPTI1NTtyZXR1cm4gclt0XX19O3JldHVybiBufSgpO2Z1bmN0aW9uIEMobixvKXtpZih2b2lkIDA9PT1uLmxlbmd0aCl0aHJvdyBuLmxlbmd0aCsiLyIrbzt2YXIgcj1mdW5jdGlvbigpe2Zvcih2YXIgdD0wO3Q8bi5sZW5ndGgmJjA9PW5bdF07KXQrPTE7Zm9yKHZhciByPW5ldyBBcnJheShuLmxlbmd0aC10K28pLGU9MDtlPG4ubGVuZ3RoLXQ7ZSs9MSlyW2VdPW5bZSt0XTtyZXR1cm4gcn0oKSxpPXtnZXRBdDpmdW5jdGlvbih0KXtyZXR1cm4gclt0XX0sZ2V0TGVuZ3RoOmZ1bmN0aW9uKCl7cmV0dXJuIHIubGVuZ3RofSxtdWx0aXBseTpmdW5jdGlvbih0KXtmb3IodmFyIHI9bmV3IEFycmF5KGkuZ2V0TGVuZ3RoKCkrdC5nZXRMZW5ndGgoKS0xKSxlPTA7ZTxpLmdldExlbmd0aCgpO2UrPTEpZm9yKHZhciBuPTA7bjx0LmdldExlbmd0aCgpO24rPTEpcltlK25dXj13LmdleHAody5nbG9nKGkuZ2V0QXQoZSkpK3cuZ2xvZyh0LmdldEF0KG4pKSk7cmV0dXJuIEMociwwKX0sbW9kOmZ1bmN0aW9uKHQpe2lmKGkuZ2V0TGVuZ3RoKCktdC5nZXRMZW5ndGgoKTwwKXJldHVybiBpO2Zvcih2YXIgcj13Lmdsb2coaS5nZXRBdCgwKSktdy5nbG9nKHQuZ2V0QXQoMCkpLGU9bmV3IEFycmF5KGkuZ2V0TGVuZ3RoKCkpLG49MDtuPGkuZ2V0TGVuZ3RoKCk7bis9MSllW25dPWkuZ2V0QXQobik7Zm9yKG49MDtuPHQuZ2V0TGVuZ3RoKCk7bis9MSllW25dXj13LmdleHAody5nbG9nKHQuZ2V0QXQobikpK3IpO3JldHVybiBDKGUsMCkubW9kKHQpfX07cmV0dXJuIGl9ZnVuY3Rpb24gcCgpe3ZhciBlPVtdLG89e3dyaXRlQnl0ZTpmdW5jdGlvbih0KXtlLnB1c2goMjU1JnQpfSx3cml0ZVNob3J0OmZ1bmN0aW9uKHQpe28ud3JpdGVCeXRlKHQpLG8ud3JpdGVCeXRlKHQ+Pj44KX0sd3JpdGVCeXRlczpmdW5jdGlvbih0LHIsZSl7cj1yfHwwLGU9ZXx8dC5sZW5ndGg7Zm9yKHZhciBuPTA7bjxlO24rPTEpby53cml0ZUJ5dGUodFtuK3JdKX0sd3JpdGVTdHJpbmc6ZnVuY3Rpb24odCl7Zm9yKHZhciByPTA7cjx0Lmxlbmd0aDtyKz0xKW8ud3JpdGVCeXRlKHQuY2hhckNvZGVBdChyKSl9LHRvQnl0ZUFycmF5OmZ1bmN0aW9uKCl7cmV0dXJuIGV9LHRvU3RyaW5nOmZ1bmN0aW9uKCl7dmFyIHQ9IiI7dCs9IlsiO2Zvcih2YXIgcj0wO3I8ZS5sZW5ndGg7cis9MSkwPHImJih0Kz0iLCIpLHQrPWVbcl07cmV0dXJuIHQrPSJdIn19O3JldHVybiBvfXZhciBrLEEsYj0oaz1bWzEsMjYsMTldLFsxLDI2LDE2XSxbMSwyNiwxM10sWzEsMjYsOV0sWzEsNDQsMzRdLFsxLDQ0LDI4XSxbMSw0NCwyMl0sWzEsNDQsMTZdLFsxLDcwLDU1XSxbMSw3MCw0NF0sWzIsMzUsMTddLFsyLDM1LDEzXSxbMSwxMDAsODBdLFsyLDUwLDMyXSxbMiw1MCwyNF0sWzQsMjUsOV0sWzEsMTM0LDEwOF0sWzIsNjcsNDNdLFsyLDMzLDE1LDIsMzQsMTZdLFsyLDMzLDExLDIsMzQsMTJdLFsyLDg2LDY4XSxbNCw0MywyN10sWzQsNDMsMTldLFs0LDQzLDE1XSxbMiw5OCw3OF0sWzQsNDksMzFdLFsyLDMyLDE0LDQsMzMsMTVdLFs0LDM5LDEzLDEsNDAsMTRdLFsyLDEyMSw5N10sWzIsNjAsMzgsMiw2MSwzOV0sWzQsNDAsMTgsMiw0MSwxOV0sWzQsNDAsMTQsMiw0MSwxNV0sWzIsMTQ2LDExNl0sWzMsNTgsMzYsMiw1OSwzN10sWzQsMzYsMTYsNCwzNywxN10sWzQsMzYsMTIsNCwzNywxM10sWzIsODYsNjgsMiw4Nyw2OV0sWzQsNjksNDMsMSw3MCw0NF0sWzYsNDMsMTksMiw0NCwyMF0sWzYsNDMsMTUsMiw0NCwxNl0sWzQsMTAxLDgxXSxbMSw4MCw1MCw0LDgxLDUxXSxbNCw1MCwyMiw0LDUxLDIzXSxbMywzNiwxMiw4LDM3LDEzXSxbMiwxMTYsOTIsMiwxMTcsOTNdLFs2LDU4LDM2LDIsNTksMzddLFs0LDQ2LDIwLDYsNDcsMjFdLFs3LDQyLDE0LDQsNDMsMTVdLFs0LDEzMywxMDddLFs4LDU5LDM3LDEsNjAsMzhdLFs4LDQ0LDIwLDQsNDUsMjFdLFsxMiwzMywxMSw0LDM0LDEyXSxbMywxNDUsMTE1LDEsMTQ2LDExNl0sWzQsNjQsNDAsNSw2NSw0MV0sWzExLDM2LDE2LDUsMzcsMTddLFsxMSwzNiwxMiw1LDM3LDEzXSxbNSwxMDksODcsMSwxMTAsODhdLFs1LDY1LDQxLDUsNjYsNDJdLFs1LDU0LDI0LDcsNTUsMjVdLFsxMSwzNiwxMiw3LDM3LDEzXSxbNSwxMjIsOTgsMSwxMjMsOTldLFs3LDczLDQ1LDMsNzQsNDZdLFsxNSw0MywxOSwyLDQ0LDIwXSxbMyw0NSwxNSwxMyw0NiwxNl0sWzEsMTM1LDEwNyw1LDEzNiwxMDhdLFsxMCw3NCw0NiwxLDc1LDQ3XSxbMSw1MCwyMiwxNSw1MSwyM10sWzIsNDIsMTQsMTcsNDMsMTVdLFs1LDE1MCwxMjAsMSwxNTEsMTIxXSxbOSw2OSw0Myw0LDcwLDQ0XSxbMTcsNTAsMjIsMSw1MSwyM10sWzIsNDIsMTQsMTksNDMsMTVdLFszLDE0MSwxMTMsNCwxNDIsMTE0XSxbMyw3MCw0NCwxMSw3MSw0NV0sWzE3LDQ3LDIxLDQsNDgsMjJdLFs5LDM5LDEzLDE2LDQwLDE0XSxbMywxMzUsMTA3LDUsMTM2LDEwOF0sWzMsNjcsNDEsMTMsNjgsNDJdLFsxNSw1NCwyNCw1LDU1LDI1XSxbMTUsNDMsMTUsMTAsNDQsMTZdLFs0LDE0NCwxMTYsNCwxNDUsMTE3XSxbMTcsNjgsNDJdLFsxNyw1MCwyMiw2LDUxLDIzXSxbMTksNDYsMTYsNiw0NywxN10sWzIsMTM5LDExMSw3LDE0MCwxMTJdLFsxNyw3NCw0Nl0sWzcsNTQsMjQsMTYsNTUsMjVdLFszNCwzNywxM10sWzQsMTUxLDEyMSw1LDE1MiwxMjJdLFs0LDc1LDQ3LDE0LDc2LDQ4XSxbMTEsNTQsMjQsMTQsNTUsMjVdLFsxNiw0NSwxNSwxNCw0NiwxNl0sWzYsMTQ3LDExNyw0LDE0OCwxMThdLFs2LDczLDQ1LDE0LDc0LDQ2XSxbMTEsNTQsMjQsMTYsNTUsMjVdLFszMCw0NiwxNiwyLDQ3LDE3XSxbOCwxMzIsMTA2LDQsMTMzLDEwN10sWzgsNzUsNDcsMTMsNzYsNDhdLFs3LDU0LDI0LDIyLDU1LDI1XSxbMjIsNDUsMTUsMTMsNDYsMTZdLFsxMCwxNDIsMTE0LDIsMTQzLDExNV0sWzE5LDc0LDQ2LDQsNzUsNDddLFsyOCw1MCwyMiw2LDUxLDIzXSxbMzMsNDYsMTYsNCw0NywxN10sWzgsMTUyLDEyMiw0LDE1MywxMjNdLFsyMiw3Myw0NSwzLDc0LDQ2XSxbOCw1MywyMywyNiw1NCwyNF0sWzEyLDQ1LDE1LDI4LDQ2LDE2XSxbMywxNDcsMTE3LDEwLDE0OCwxMThdLFszLDczLDQ1LDIzLDc0LDQ2XSxbNCw1NCwyNCwzMSw1NSwyNV0sWzExLDQ1LDE1LDMxLDQ2LDE2XSxbNywxNDYsMTE2LDcsMTQ3LDExN10sWzIxLDczLDQ1LDcsNzQsNDZdLFsxLDUzLDIzLDM3LDU0LDI0XSxbMTksNDUsMTUsMjYsNDYsMTZdLFs1LDE0NSwxMTUsMTAsMTQ2LDExNl0sWzE5LDc1LDQ3LDEwLDc2LDQ4XSxbMTUsNTQsMjQsMjUsNTUsMjVdLFsyMyw0NSwxNSwyNSw0NiwxNl0sWzEzLDE0NSwxMTUsMywxNDYsMTE2XSxbMiw3NCw0NiwyOSw3NSw0N10sWzQyLDU0LDI0LDEsNTUsMjVdLFsyMyw0NSwxNSwyOCw0NiwxNl0sWzE3LDE0NSwxMTVdLFsxMCw3NCw0NiwyMyw3NSw0N10sWzEwLDU0LDI0LDM1LDU1LDI1XSxbMTksNDUsMTUsMzUsNDYsMTZdLFsxNywxNDUsMTE1LDEsMTQ2LDExNl0sWzE0LDc0LDQ2LDIxLDc1LDQ3XSxbMjksNTQsMjQsMTksNTUsMjVdLFsxMSw0NSwxNSw0Niw0NiwxNl0sWzEzLDE0NSwxMTUsNiwxNDYsMTE2XSxbMTQsNzQsNDYsMjMsNzUsNDddLFs0NCw1NCwyNCw3LDU1LDI1XSxbNTksNDYsMTYsMSw0NywxN10sWzEyLDE1MSwxMjEsNywxNTIsMTIyXSxbMTIsNzUsNDcsMjYsNzYsNDhdLFszOSw1NCwyNCwxNCw1NSwyNV0sWzIyLDQ1LDE1LDQxLDQ2LDE2XSxbNiwxNTEsMTIxLDE0LDE1MiwxMjJdLFs2LDc1LDQ3LDM0LDc2LDQ4XSxbNDYsNTQsMjQsMTAsNTUsMjVdLFsyLDQ1LDE1LDY0LDQ2LDE2XSxbMTcsMTUyLDEyMiw0LDE1MywxMjNdLFsyOSw3NCw0NiwxNCw3NSw0N10sWzQ5LDU0LDI0LDEwLDU1LDI1XSxbMjQsNDUsMTUsNDYsNDYsMTZdLFs0LDE1MiwxMjIsMTgsMTUzLDEyM10sWzEzLDc0LDQ2LDMyLDc1LDQ3XSxbNDgsNTQsMjQsMTQsNTUsMjVdLFs0Miw0NSwxNSwzMiw0NiwxNl0sWzIwLDE0NywxMTcsNCwxNDgsMTE4XSxbNDAsNzUsNDcsNyw3Niw0OF0sWzQzLDU0LDI0LDIyLDU1LDI1XSxbMTAsNDUsMTUsNjcsNDYsMTZdLFsxOSwxNDgsMTE4LDYsMTQ5LDExOV0sWzE4LDc1LDQ3LDMxLDc2LDQ4XSxbMzQsNTQsMjQsMzQsNTUsMjVdLFsyMCw0NSwxNSw2MSw0NiwxNl1dLChBPXt9KS5nZXRSU0Jsb2Nrcz1mdW5jdGlvbih0LHIpe3ZhciBlPWZ1bmN0aW9uKHQscil7c3dpdGNoKHIpe2Nhc2UgeS5MOnJldHVybiBrWzQqKHQtMSkrMF07Y2FzZSB5Lk06cmV0dXJuIGtbNCoodC0xKSsxXTtjYXNlIHkuUTpyZXR1cm4ga1s0Kih0LTEpKzJdO2Nhc2UgeS5IOnJldHVybiBrWzQqKHQtMSkrM107ZGVmYXVsdDpyZXR1cm59fSh0LHIpO2lmKHZvaWQgMD09PWUpdGhyb3ciYmFkIHJzIGJsb2NrIEAgdHlwZU51bWJlcjoiK3QrIi9lcnJvckNvcnJlY3Rpb25MZXZlbDoiK3I7Zm9yKHZhciBuLG8saT1lLmxlbmd0aC8zLGE9W10sdT0wO3U8aTt1Kz0xKWZvcih2YXIgZj1lWzMqdSswXSxjPWVbMyp1KzFdLGc9ZVszKnUrMl0sbD0wO2w8ZjtsKz0xKWEucHVzaCgobj1nLG89dm9pZCAwLChvPXt9KS50b3RhbENvdW50PWMsby5kYXRhQ291bnQ9bixvKSk7cmV0dXJuIGF9LEEpLE09ZnVuY3Rpb24oKXt2YXIgZT1bXSxuPTAsbz17Z2V0QnVmZmVyOmZ1bmN0aW9uKCl7cmV0dXJuIGV9LGdldEF0OmZ1bmN0aW9uKHQpe3ZhciByPU1hdGguZmxvb3IodC84KTtyZXR1cm4gMT09KGVbcl0+Pj43LXQlOCYxKX0scHV0OmZ1bmN0aW9uKHQscil7Zm9yKHZhciBlPTA7ZTxyO2UrPTEpby5wdXRCaXQoMT09KHQ+Pj5yLWUtMSYxKSl9LGdldExlbmd0aEluQml0czpmdW5jdGlvbigpe3JldHVybiBufSxwdXRCaXQ6ZnVuY3Rpb24odCl7dmFyIHI9TWF0aC5mbG9vcihuLzgpO2UubGVuZ3RoPD1yJiZlLnB1c2goMCksdCYmKGVbcl18PTEyOD4+Pm4lOCksbis9MX19O3JldHVybiBvfSx4PWZ1bmN0aW9uKHQpe3ZhciByPWEsbj10LGU9e2dldE1vZGU6ZnVuY3Rpb24oKXtyZXR1cm4gcn0sZ2V0TGVuZ3RoOmZ1bmN0aW9uKHQpe3JldHVybiBuLmxlbmd0aH0sd3JpdGU6ZnVuY3Rpb24odCl7Zm9yKHZhciByPW4sZT0wO2UrMjxyLmxlbmd0aDspdC5wdXQobyhyLnN1YnN0cmluZyhlLGUrMykpLDEwKSxlKz0zO2U8ci5sZW5ndGgmJihyLmxlbmd0aC1lPT0xP3QucHV0KG8oci5zdWJzdHJpbmcoZSxlKzEpKSw0KTpyLmxlbmd0aC1lPT0yJiZ0LnB1dChvKHIuc3Vic3RyaW5nKGUsZSsyKSksNykpfX0sbz1mdW5jdGlvbih0KXtmb3IodmFyIHI9MCxlPTA7ZTx0Lmxlbmd0aDtlKz0xKXI9MTAqcitpKHQuY2hhckF0KGUpKTtyZXR1cm4gcn0saT1mdW5jdGlvbih0KXtpZigiMCI8PXQmJnQ8PSI5IilyZXR1cm4gdC5jaGFyQ29kZUF0KDApLSIwIi5jaGFyQ29kZUF0KDApO3Rocm93ImlsbGVnYWwgY2hhciA6Iit0fTtyZXR1cm4gZX0sbT1mdW5jdGlvbih0KXt2YXIgcj11LG49dCxlPXtnZXRNb2RlOmZ1bmN0aW9uKCl7cmV0dXJuIHJ9LGdldExlbmd0aDpmdW5jdGlvbih0KXtyZXR1cm4gbi5sZW5ndGh9LHdyaXRlOmZ1bmN0aW9uKHQpe2Zvcih2YXIgcj1uLGU9MDtlKzE8ci5sZW5ndGg7KXQucHV0KDQ1Km8oci5jaGFyQXQoZSkpK28oci5jaGFyQXQoZSsxKSksMTEpLGUrPTI7ZTxyLmxlbmd0aCYmdC5wdXQobyhyLmNoYXJBdChlKSksNil9fSxvPWZ1bmN0aW9uKHQpe2lmKCIwIjw9dCYmdDw9IjkiKXJldHVybiB0LmNoYXJDb2RlQXQoMCktIjAiLmNoYXJDb2RlQXQoMCk7aWYoIkEiPD10JiZ0PD0iWiIpcmV0dXJuIHQuY2hhckNvZGVBdCgwKS0iQSIuY2hhckNvZGVBdCgwKSsxMDtzd2l0Y2godCl7Y2FzZSIgIjpyZXR1cm4gMzY7Y2FzZSIkIjpyZXR1cm4gMzc7Y2FzZSIlIjpyZXR1cm4gMzg7Y2FzZSIqIjpyZXR1cm4gMzk7Y2FzZSIrIjpyZXR1cm4gNDA7Y2FzZSItIjpyZXR1cm4gNDE7Y2FzZSIuIjpyZXR1cm4gNDI7Y2FzZSIvIjpyZXR1cm4gNDM7Y2FzZSI6IjpyZXR1cm4gNDQ7ZGVmYXVsdDp0aHJvdyJpbGxlZ2FsIGNoYXIgOiIrdH19O3JldHVybiBlfSxMPWZ1bmN0aW9uKHQpe3ZhciByPW8sZT1pLnN0cmluZ1RvQnl0ZXModCksbj17Z2V0TW9kZTpmdW5jdGlvbigpe3JldHVybiByfSxnZXRMZW5ndGg6ZnVuY3Rpb24odCl7cmV0dXJuIGUubGVuZ3RofSx3cml0ZTpmdW5jdGlvbih0KXtmb3IodmFyIHI9MDtyPGUubGVuZ3RoO3IrPTEpdC5wdXQoZVtyXSw4KX19O3JldHVybiBufSxEPWZ1bmN0aW9uKHQpe3ZhciByPWYsZT1pLnN0cmluZ1RvQnl0ZXNGdW5jcy5TSklTO2lmKCFlKXRocm93InNqaXMgbm90IHN1cHBvcnRlZC4iOyFmdW5jdGlvbigpe3ZhciB0PWUoIuWPiyIpO2lmKDIhPXQubGVuZ3RofHwzODcyNiE9KHRbMF08PDh8dFsxXSkpdGhyb3cic2ppcyBub3Qgc3VwcG9ydGVkLiJ9KCk7dmFyIG89ZSh0KSxuPXtnZXRNb2RlOmZ1bmN0aW9uKCl7cmV0dXJuIHJ9LGdldExlbmd0aDpmdW5jdGlvbih0KXtyZXR1cm5+fihvLmxlbmd0aC8yKX0sd3JpdGU6ZnVuY3Rpb24odCl7Zm9yKHZhciByPW8sZT0wO2UrMTxyLmxlbmd0aDspe3ZhciBuPSgyNTUmcltlXSk8PDh8MjU1JnJbZSsxXTtpZigzMzA4ODw9biYmbjw9NDA5NTYpbi09MzMwODg7ZWxzZXtpZighKDU3NDA4PD1uJiZuPD02MDM1MSkpdGhyb3ciaWxsZWdhbCBjaGFyIGF0ICIrKGUrMSkrIi8iK247bi09NDk0NzJ9bj0xOTIqKG4+Pj44JjI1NSkrKDI1NSZuKSx0LnB1dChuLDEzKSxlKz0yfWlmKGU8ci5sZW5ndGgpdGhyb3ciaWxsZWdhbCBjaGFyIGF0ICIrKGUrMSl9fTtyZXR1cm4gbn0sUz1mdW5jdGlvbih0KXt2YXIgZT10LG49MCxvPTAsaT0wLHI9e3JlYWQ6ZnVuY3Rpb24oKXtmb3IoO2k8ODspe2lmKG4+PWUubGVuZ3RoKXtpZigwPT1pKXJldHVybi0xO3Rocm93InVuZXhwZWN0ZWQgZW5kIG9mIGZpbGUuLyIraX12YXIgdD1lLmNoYXJBdChuKTtpZihuKz0xLCI9Ij09dClyZXR1cm4gaT0wLC0xO3QubWF0Y2goL15ccyQvKXx8KG89bzw8NnxhKHQuY2hhckNvZGVBdCgwKSksaSs9Nil9dmFyIHI9bz4+PmktOCYyNTU7cmV0dXJuIGktPTgscn19LGE9ZnVuY3Rpb24odCl7aWYoNjU8PXQmJnQ8PTkwKXJldHVybiB0LTY1O2lmKDk3PD10JiZ0PD0xMjIpcmV0dXJuIHQtOTcrMjY7aWYoNDg8PXQmJnQ8PTU3KXJldHVybiB0LTQ4KzUyO2lmKDQzPT10KXJldHVybiA2MjtpZig0Nz09dClyZXR1cm4gNjM7dGhyb3ciYzoiK3R9O3JldHVybiByfSxJPWZ1bmN0aW9uKHQscixlKXtmb3IodmFyIG49ZnVuY3Rpb24odCxyKXt2YXIgbj10LG89cixsPW5ldyBBcnJheSh0KnIpLGU9e3NldFBpeGVsOmZ1bmN0aW9uKHQscixlKXtsW3Iqbit0XT1lfSx3cml0ZTpmdW5jdGlvbih0KXt0LndyaXRlU3RyaW5nKCJHSUY4N2EiKSx0LndyaXRlU2hvcnQobiksdC53cml0ZVNob3J0KG8pLHQud3JpdGVCeXRlKDEyOCksdC53cml0ZUJ5dGUoMCksdC53cml0ZUJ5dGUoMCksdC53cml0ZUJ5dGUoMCksdC53cml0ZUJ5dGUoMCksdC53cml0ZUJ5dGUoMCksdC53cml0ZUJ5dGUoMjU1KSx0LndyaXRlQnl0ZSgyNTUpLHQud3JpdGVCeXRlKDI1NSksdC53cml0ZVN0cmluZygiLCIpLHQud3JpdGVTaG9ydCgwKSx0LndyaXRlU2hvcnQoMCksdC53cml0ZVNob3J0KG4pLHQud3JpdGVTaG9ydChvKSx0LndyaXRlQnl0ZSgwKTt2YXIgcj1pKDIpO3Qud3JpdGVCeXRlKDIpO2Zvcih2YXIgZT0wOzI1NTxyLmxlbmd0aC1lOyl0LndyaXRlQnl0ZSgyNTUpLHQud3JpdGVCeXRlcyhyLGUsMjU1KSxlKz0yNTU7dC53cml0ZUJ5dGUoci5sZW5ndGgtZSksdC53cml0ZUJ5dGVzKHIsZSxyLmxlbmd0aC1lKSx0LndyaXRlQnl0ZSgwKSx0LndyaXRlU3RyaW5nKCI7Iil9fSxpPWZ1bmN0aW9uKHQpe2Zvcih2YXIgcj0xPDx0LGU9MSsoMTw8dCksbj10KzEsbz1oKCksaT0wO2k8cjtpKz0xKW8uYWRkKFN0cmluZy5mcm9tQ2hhckNvZGUoaSkpO28uYWRkKFN0cmluZy5mcm9tQ2hhckNvZGUocikpLG8uYWRkKFN0cmluZy5mcm9tQ2hhckNvZGUoZSkpO3ZhciBhPXAoKSx1PWZ1bmN0aW9uKHQpe3ZhciBlPXQsbj0wLG89MCxyPXt3cml0ZTpmdW5jdGlvbih0LHIpe2lmKHQ+Pj5yIT0wKXRocm93Imxlbmd0aCBvdmVyIjtmb3IoOzg8PW4rcjspZS53cml0ZUJ5dGUoMjU1Jih0PDxufG8pKSxyLT04LW4sdD4+Pj04LW4sbj1vPTA7b3w9dDw8bixuKz1yfSxmbHVzaDpmdW5jdGlvbigpezA8biYmZS53cml0ZUJ5dGUobyl9fTtyZXR1cm4gcn0oYSk7dS53cml0ZShyLG4pO3ZhciBmPTAsYz1TdHJpbmcuZnJvbUNoYXJDb2RlKGxbZl0pO2ZvcihmKz0xO2Y8bC5sZW5ndGg7KXt2YXIgZz1TdHJpbmcuZnJvbUNoYXJDb2RlKGxbZl0pO2YrPTEsby5jb250YWlucyhjK2cpP2MrPWc6KHUud3JpdGUoby5pbmRleE9mKGMpLG4pLG8uc2l6ZSgpPDQwOTUmJihvLnNpemUoKT09MTw8biYmKG4rPTEpLG8uYWRkKGMrZykpLGM9Zyl9cmV0dXJuIHUud3JpdGUoby5pbmRleE9mKGMpLG4pLHUud3JpdGUoZSxuKSx1LmZsdXNoKCksYS50b0J5dGVBcnJheSgpfSxoPWZ1bmN0aW9uKCl7dmFyIHI9e30sZT0wLG49e2FkZDpmdW5jdGlvbih0KXtpZihuLmNvbnRhaW5zKHQpKXRocm93ImR1cCBrZXk6Iit0O3JbdF09ZSxlKz0xfSxzaXplOmZ1bmN0aW9uKCl7cmV0dXJuIGV9LGluZGV4T2Y6ZnVuY3Rpb24odCl7cmV0dXJuIHJbdF19LGNvbnRhaW5zOmZ1bmN0aW9uKHQpe3JldHVybiB2b2lkIDAhPT1yW3RdfX07cmV0dXJuIG59O3JldHVybiBlfSh0LHIpLG89MDtvPHI7bys9MSlmb3IodmFyIGk9MDtpPHQ7aSs9MSluLnNldFBpeGVsKGksbyxlKGksbykpO3ZhciBhPXAoKTtuLndyaXRlKGEpO2Zvcih2YXIgdT1mdW5jdGlvbigpe2Z1bmN0aW9uIGUodCl7YSs9U3RyaW5nLmZyb21DaGFyQ29kZShyKDYzJnQpKX12YXIgbj0wLG89MCxpPTAsYT0iIix0PXt9LHI9ZnVuY3Rpb24odCl7aWYodDwwKTtlbHNle2lmKHQ8MjYpcmV0dXJuIDY1K3Q7aWYodDw1MilyZXR1cm4gdC0yNis5NztpZih0PDYyKXJldHVybiB0LTUyKzQ4O2lmKDYyPT10KXJldHVybiA0MztpZig2Mz09dClyZXR1cm4gNDd9dGhyb3cibjoiK3R9O3JldHVybiB0LndyaXRlQnl0ZT1mdW5jdGlvbih0KXtmb3Iobj1uPDw4fDI1NSZ0LG8rPTgsaSs9MTs2PD1vOyllKG4+Pj5vLTYpLG8tPTZ9LHQuZmx1c2g9ZnVuY3Rpb24oKXtpZigwPG8mJihlKG48PDYtbyksbz1uPTApLGklMyE9MClmb3IodmFyIHQ9My1pJTMscj0wO3I8dDtyKz0xKWErPSI9In0sdC50b1N0cmluZz1mdW5jdGlvbigpe3JldHVybiBhfSx0fSgpLGY9YS50b0J5dGVBcnJheSgpLGM9MDtjPGYubGVuZ3RoO2MrPTEpdS53cml0ZUJ5dGUoZltjXSk7cmV0dXJuIHUuZmx1c2goKSwiZGF0YTppbWFnZS9naWY7YmFzZTY0LCIrdX07cmV0dXJuIGl9KCk7cXJjb2RlLnN0cmluZ1RvQnl0ZXNGdW5jc1siVVRGLTgiXT1mdW5jdGlvbih0KXtyZXR1cm4gZnVuY3Rpb24odCl7Zm9yKHZhciByPVtdLGU9MDtlPHQubGVuZ3RoO2UrKyl7dmFyIG49dC5jaGFyQ29kZUF0KGUpO248MTI4P3IucHVzaChuKTpuPDIwNDg/ci5wdXNoKDE5MnxuPj42LDEyOHw2MyZuKTpuPDU1Mjk2fHw1NzM0NDw9bj9yLnB1c2goMjI0fG4+PjEyLDEyOHxuPj42JjYzLDEyOHw2MyZuKTooZSsrLG49NjU1MzYrKCgxMDIzJm4pPDwxMHwxMDIzJnQuY2hhckNvZGVBdChlKSksci5wdXNoKDI0MHxuPj4xOCwxMjh8bj4+MTImNjMsMTI4fG4+PjYmNjMsMTI4fDYzJm4pKX1yZXR1cm4gcn0odCl9LGZ1bmN0aW9uKHQpeyJmdW5jdGlvbiI9PXR5cGVvZiBkZWZpbmUmJmRlZmluZS5hbWQ/ZGVmaW5lKFtdLHQpOiJvYmplY3QiPT10eXBlb2YgZXhwb3J0cyYmKG1vZHVsZS5leHBvcnRzPXQoKSl9KGZ1bmN0aW9uKCl7cmV0dXJuIHFyY29kZX0pOwo="></script>
 <script>
 (function(){
   "use strict";
@@ -1097,7 +1348,7 @@
   function defaultState(){
     return {
       version:2, theme:"light", lightThemeDefaultApplied:true,
-      deletedSort:"default",
+      deletedSort:"default", reorderDemoSeen:false,
       currentStoreId:null,
       stores:[makeStore("いつもの店",
         DEFAULT_ITEMS.map(function(t, i){ return makeItem(t, i, i); }), [], false, "yamabuki")]
@@ -1223,6 +1474,7 @@
     state.lightThemeDefaultApplied = true;
     // Deleted-list order: default order unless the user picked deletion time.
     state.deletedSort = (raw.deletedSort === "deletedAt") ? "deletedAt" : "default";
+    state.reorderDemoSeen = raw.reorderDemoSeen === true;
     return state;
   }
 
@@ -1306,7 +1558,8 @@
     var list = currentList();
     list.forEach(function(item){
       var li = document.createElement("li");
-      li.className = "item" + (item.done ? " done" : "") + (item.done && cur().hideDone ? " hidden-done" : "");
+      li.className = "item" + (item.done ? " done" : "") + (item.done && cur().hideDone ? " hidden-done" : "") +
+        (item.id === justCheckedId ? " purun" : "");
       li.dataset.id = item.id;
 
       // inline editing row
@@ -1431,14 +1684,26 @@
       var input = document.createElement("input");
       input.type = "checkbox";
       input.checked = item.done;
-      input.setAttribute("aria-label", item.text);
+      input.setAttribute("aria-label", item.text + "（長押しで並び替え、Alt+上下キーでも移動できます）");
+      input.addEventListener("keydown", function(e){
+        if(e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")){
+          e.preventDefault();
+          moveItemByKeyboard(item, e.key === "ArrowUp" ? -1 : 1);
+        }
+      });
       input.addEventListener("change", function(){
         var wasComplete = list.length > 0 && list.every(function(it){ return it.done; });
         item.done = input.checked;
         // Same name still unchecked at another store? Ask gently, but
         // never when unchecking.
         var sameNameTargets = input.checked ? findSameNameStores(item.text) : [];
+        // チェックしたときだけ「ぷるん」。音は鳴らさない。
+        justCheckedId = input.checked ? item.id : null;
         save(); render();
+        if(justCheckedId){
+          var purunId = justCheckedId;
+          setTimeout(function(){ if(justCheckedId === purunId) justCheckedId = null; }, 750);
+        }
         var nowComplete = list.length > 0 && list.every(function(it){ return it.done; });
         if(!wasComplete && nowComplete){
           scheduleDeparture();
@@ -1472,22 +1737,18 @@
         if(field){ field.focus(); field.select(); }
       });
 
-      var grip = document.createElement("button");
-      grip.type = "button";
-      grip.className = "grip";
-      grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
-      grip.setAttribute("aria-label", item.text + " を並び替え（ドラッグ、または上下キーで移動）");
-      grip.title = "つまんでドラッグで並び替え（上下キーでも移動できます）";
-      grip.addEventListener("pointerdown", function(e){ startDrag(e, item, li, grip); });
-      grip.addEventListener("pointermove", onDragMove);
-      grip.addEventListener("pointerup", onDragUp);
-      grip.addEventListener("pointercancel", onDragCancel);
-      grip.addEventListener("lostpointercapture", onDragCancel);
-      grip.addEventListener("contextmenu", function(e){ e.preventDefault(); });
-      grip.addEventListener("keydown", function(e){
-        if(e.key === "ArrowUp"){ e.preventDefault(); moveItemByKeyboard(item, -1); }
-        else if(e.key === "ArrowDown"){ e.preventDefault(); moveItemByKeyboard(item, 1); }
+      // 上下に動かせる目印。長押しが成立してから現れる（ボタンではない）。
+      var dragHint = document.createElement("span");
+      dragHint.className = "drag-hint";
+      dragHint.setAttribute("aria-hidden", "true");
+      dragHint.innerHTML = '<svg viewBox="0 0 24 36" aria-hidden="true"><path d="M5 10 L12 3 L19 10"/><circle cx="9" cy="18" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.6" fill="currentColor" stroke="none"/><path d="M5 26 L12 33 L19 26"/></svg>';
+
+      // 行そのものを長押しで並び替え。鉛筆・✕ボタンから始めた押下は除く。
+      li.addEventListener("pointerdown", function(e){
+        if(e.target.closest && e.target.closest("button")) return;
+        startPress(e, item, li);
       });
+      li.addEventListener("contextmenu", function(e){ e.preventDefault(); });
 
       var del = document.createElement("button");
       del.type = "button";
@@ -1518,8 +1779,10 @@
         }, 6000);
       });
 
-      li.appendChild(label); li.appendChild(editBtn);
-      li.appendChild(grip); li.appendChild(del);
+      // 並びは 入れ替え目印 → 鉛筆 → ×。目印は長押し成立後にだけ現れ、
+      // 鉛筆と×はどちらも40px幅で、間にも少し余白を取って押し分けやすくする。
+      li.appendChild(label); li.appendChild(dragHint);
+      li.appendChild(editBtn); li.appendChild(del);
       itemsEl.appendChild(li);
     });
     var visible = list.filter(function(it){ return !(it.done && cur().hideDone); }).length;
@@ -1941,141 +2204,228 @@
     if(e.target === $("departure")) closeDeparture();
   });
 
-  // ---------- drag to reorder (touch & mouse via Pointer Events) ----------
-  var drag = null;
+  // ---------- long-press to reorder ----------
+  // 行を長押しすると影が濃くなって浮き上がり、成立したら上下に動かせる。
+  // すぐ払えば通常スクロール（touch-action:pan-y でブラウザに任せ、
+  // スクロールが始まると pointercancel で長押しは取り消される）。
+  // リスト右端の余白（カードの外の帯）もスクロール用に残してある。
+  var HOLD_MS = 430;
+  var MOVE_CANCEL = 14;
+  var press = null;
+  var justCheckedId = null;
+  var suppressClickId = null;
+  var suppressClickUntil = 0;
 
-  function focusGrip(id){
-    Array.prototype.forEach.call(itemsEl.children, function(li){
-      if(li.dataset.id === id){
-        var grip = li.querySelector(".grip");
-        if(grip){ try{ grip.focus({ preventScroll:true }); }catch(e){ grip.focus(); } }
-      }
+  function vibrate(ms){
+    try{ if(navigator.vibrate) navigator.vibrate(ms); }catch(e){}
+  }
+  function visibleItemEls(){
+    return Array.prototype.filter.call(itemsEl.children, function(el){
+      return !el.classList.contains("hidden-done") && !el.classList.contains("editing");
     });
   }
+  function setLift(el, v){ el.style.setProperty("--lift", String(v)); }
 
-  function startDrag(e, item, li, grip){
-    if(drag) return;
+  // 長押しで並び替えた直後の click でチェックが切り替わらないようにする
+  document.addEventListener("click", function(e){
+    if(!suppressClickId || Date.now() > suppressClickUntil) return;
+    var li = e.target.closest ? e.target.closest("li.item") : null;
+    if(li && li.dataset.id === suppressClickId){
+      e.preventDefault();
+      e.stopPropagation();
+      suppressClickId = null;
+    }
+  }, true);
+
+  // 成立後は指の動きでページがスクロールしないようにする
+  document.addEventListener("touchmove", function(e){
+    if(press && press.mode === "drag") e.preventDefault();
+  }, { passive:false });
+
+  function startPress(e, item, li){
+    if(press) return;
     if(e.pointerType === "mouse" && e.button !== 0) return;
-    var visibleEls = Array.prototype.filter.call(itemsEl.children, function(el){
-      return !el.classList.contains("hidden-done");
-    });
-    if(visibleEls.length < 2) return;
-    e.preventDefault();
-    try{ grip.setPointerCapture(e.pointerId); }catch(err){}
-    try{ grip.focus({ preventScroll:true }); }catch(err){}
-
-    var scrollY = window.scrollY;
-    var siblings = visibleEls.map(function(el, i){
-      var r = el.getBoundingClientRect();
-      return {
-        el: el, index: i, height: r.height,
-        topDoc: r.top + scrollY, bottomDoc: r.bottom + scrollY,
-        centerDoc: r.top + scrollY + r.height / 2
-      };
-    });
-    var origIndex = visibleEls.indexOf(li);
-    var self = siblings[origIndex];
-    drag = {
-      pointerId: e.pointerId, item: item, li: li, grip: grip,
-      list: currentList(), siblings: siblings,
-      origIndex: origIndex, targetIndex: origIndex,
-      startClientY: e.clientY, lastClientY: e.clientY, startScrollY: scrollY,
-      height: self.height, origCenterDoc: self.centerDoc,
-      minDy: siblings[0].topDoc - self.topDoc,
-      maxDy: siblings[siblings.length - 1].bottomDoc - self.bottomDoc,
-      moved: false, raf: 0
+    if(visibleItemEls().length < 2) return;
+    cancelReorderDemo(true);
+    press = {
+      pointerId:e.pointerId, item:item, li:li, mode:"pending",
+      startX:e.clientX, startY:e.clientY, lastY:e.clientY,
+      startTime:performance.now(), raf:0, scrollRaf:0,
+      siblings:null, origIndex:0, targetIndex:0, height:0,
+      origCenterDoc:0, minDy:0, maxDy:0, startScrollY:0, movedFar:false
     };
-    li.classList.add("dragging");
+    li.classList.add("pressing");
+    press.raf = requestAnimationFrame(pressTick);
+  }
+
+  function pressTick(now){
+    if(!press || press.mode !== "pending") return;
+    var p = Math.min(1, (now - press.startTime) / HOLD_MS);
+    setLift(press.li, 1 - Math.pow(1 - p, 2.2));
+    if(p >= 1){ activatePress(); return; }
+    press.raf = requestAnimationFrame(pressTick);
+  }
+
+  function activatePress(){
+    if(!press) return;
+    var li = press.li;
+    var visibleEls = visibleItemEls();
+    var origIndex = visibleEls.indexOf(li);
+    if(origIndex < 0 || visibleEls.length < 2){ cancelPendingPress(); return; }
+    press.mode = "drag";
+    li.classList.remove("pressing");
+    li.classList.add("held");
+    itemsEl.classList.add("has-held");
     document.documentElement.classList.add("is-dragging");
     document.body.classList.add("is-dragging");
-    drag.raf = requestAnimationFrame(dragScrollLoop);
+    vibrate(16);
+    var scrollY = window.scrollY;
+    press.siblings = visibleEls.map(function(el, i){
+      var r = el.getBoundingClientRect();
+      return {
+        el:el, index:i, height:el.offsetHeight,
+        topDoc:r.top + scrollY, bottomDoc:r.bottom + scrollY,
+        centerDoc:r.top + scrollY + r.height / 2
+      };
+    });
+    press.origIndex = origIndex;
+    press.targetIndex = origIndex;
+    press.height = li.offsetHeight;
+    press.origCenterDoc = press.siblings[origIndex].centerDoc;
+    press.minDy = press.siblings[0].topDoc - press.siblings[origIndex].topDoc;
+    press.maxDy = press.siblings[press.siblings.length - 1].bottomDoc -
+      press.siblings[origIndex].bottomDoc;
+    press.startScrollY = scrollY;
+    press.startY = press.lastY;
+    setLift(li, 1);
+    press.scrollRaf = requestAnimationFrame(pressScrollLoop);
   }
 
-  function updateDrag(){
-    if(!drag) return;
-    var dy = (drag.lastClientY - drag.startClientY) + (window.scrollY - drag.startScrollY);
-    dy = Math.max(drag.minDy, Math.min(drag.maxDy, dy));
-    if(Math.abs(dy) > 3) drag.moved = true;
-    drag.li.style.transform = "translateY(" + dy + "px) scale(1.015)";
-
-    var center = drag.origCenterDoc + dy;
+  function updatePressDrag(){
+    if(!press || press.mode !== "drag") return;
+    var dy = (press.lastY - press.startY) + (window.scrollY - press.startScrollY);
+    dy = Math.max(press.minDy, Math.min(press.maxDy, dy));
+    press.li.style.setProperty("--drag-y", dy + "px");
+    var center = press.origCenterDoc + dy;
     var target = 0;
-    drag.siblings.forEach(function(s){
-      if(s.index !== drag.origIndex && s.centerDoc < center) target++;
+    press.siblings.forEach(function(sib){
+      if(sib.index !== press.origIndex && sib.centerDoc < center) target++;
     });
-    drag.targetIndex = target;
-    drag.siblings.forEach(function(s){
-      if(s.index === drag.origIndex) return;
+    if(target !== press.targetIndex) vibrate(5);
+    press.targetIndex = target;
+    press.siblings.forEach(function(sib){
+      if(sib.index === press.origIndex) return;
       var shift = 0;
-      if(drag.origIndex < s.index && s.index <= target) shift = -drag.height;
-      else if(target <= s.index && s.index < drag.origIndex) shift = drag.height;
-      s.el.style.transform = shift ? "translateY(" + shift + "px)" : "";
+      if(press.origIndex < sib.index && sib.index <= target) shift = -press.height;
+      else if(target <= sib.index && sib.index < press.origIndex) shift = press.height;
+      sib.el.style.transform = shift ? "translateY(" + shift + "px)" : "";
     });
   }
 
-  function dragScrollLoop(){
-    if(!drag) return;
-    var y = drag.lastClientY, vh = window.innerHeight, amt = 0;
+  function pressScrollLoop(){
+    if(!press || press.mode !== "drag") return;
+    var y = press.lastY, vh = window.innerHeight, amt = 0;
     if(y < 72) amt = -Math.ceil((72 - y) / 6) - 2;
     else if(y > vh - 120) amt = Math.ceil((y - (vh - 120)) / 6) + 2;
-    if(amt){ window.scrollBy(0, amt); updateDrag(); }
-    drag.raf = requestAnimationFrame(dragScrollLoop);
+    if(amt){ window.scrollBy(0, amt); updatePressDrag(); }
+    press.scrollRaf = requestAnimationFrame(pressScrollLoop);
   }
 
-  function onDragMove(e){
-    if(!drag || e.pointerId !== drag.pointerId) return;
-    e.preventDefault();
-    drag.lastClientY = e.clientY;
-    updateDrag();
-  }
-  function onDragUp(e){
-    if(!drag || e.pointerId !== drag.pointerId) return;
-    e.preventDefault();
-    endDrag(true);
-  }
-  function onDragCancel(e){
-    if(!drag || e.pointerId !== drag.pointerId) return;
-    endDrag(false);
+  function cancelPendingPress(){
+    if(!press) return;
+    cancelAnimationFrame(press.raf);
+    press.li.classList.remove("pressing");
+    setLift(press.li, 0);
+    press.mode = "cancelled";
   }
 
-  function endDrag(commit){
-    if(!drag) return;
-    var d = drag;
-    drag = null;
+  function onPressMove(e){
+    if(!press || e.pointerId !== press.pointerId) return;
+    if(press.mode === "pending"){
+      var dx = e.clientX - press.startX, dy = e.clientY - press.startY;
+      if(Math.hypot(dx, dy) > MOVE_CANCEL){
+        // すぐ動かしたらスクロール優先。浮き上がりはそっと戻す。
+        press.movedFar = true;
+        cancelPendingPress();
+      }
+    } else if(press.mode === "drag"){
+      e.preventDefault();
+      press.lastY = e.clientY;
+      updatePressDrag();
+    }
+  }
+
+  window.addEventListener("pointermove", onPressMove);
+  window.addEventListener("pointerup", onPressUp);
+  window.addEventListener("pointercancel", onPressCancel);
+  function onPressUp(e){
+    if(!press || e.pointerId !== press.pointerId) return;
+    endPress(true);
+  }
+  function onPressCancel(e){
+    if(!press || e.pointerId !== press.pointerId) return;
+    endPress(false);
+  }
+
+  function endPress(commit){
+    if(!press) return;
+    var d = press;
+    press = null;
     cancelAnimationFrame(d.raf);
+    cancelAnimationFrame(d.scrollRaf);
     document.documentElement.classList.remove("is-dragging");
     document.body.classList.remove("is-dragging");
+    itemsEl.classList.remove("has-held");
 
-    var changed = false;
-    if(commit && d.moved && d.targetIndex !== d.origIndex){
-      var list = d.list;
-      var visible = list.filter(function(it){ return !(it.done && cur().hideDone); });
-      var without = visible.filter(function(it){ return it !== d.item; });
-      list.splice(list.indexOf(d.item), 1);
-      var insertAt;
-      if(d.targetIndex >= without.length){
-        insertAt = without.length ? list.indexOf(without[without.length - 1]) + 1 : list.length;
-      } else {
-        insertAt = list.indexOf(without[d.targetIndex]);
+    if(d.mode === "drag"){
+      // 離した直後の click でチェックが切り替わらないようにする
+      suppressClickId = d.item.id;
+      suppressClickUntil = Date.now() + 600;
+      var changed = false;
+      if(commit && d.targetIndex !== d.origIndex){
+        var list = currentList();
+        var visible = list.filter(function(it){ return !(it.done && cur().hideDone); });
+        var without = visible.filter(function(it){ return it !== d.item; });
+        list.splice(list.indexOf(d.item), 1);
+        var insertAt;
+        if(d.targetIndex >= without.length){
+          insertAt = without.length ? list.indexOf(without[without.length - 1]) + 1 : list.length;
+        } else {
+          insertAt = list.indexOf(without[d.targetIndex]);
+        }
+        list.splice(insertAt, 0, d.item);
+        list.forEach(function(it, i){ it.ord = i; });
+        changed = true;
       }
-      list.splice(insertAt, 0, d.item);
-      // A deliberate reorder redefines positions; deleted items keep
-      // their old key and will slot back near where they were.
-      list.forEach(function(it, i){ it.ord = i; });
-      changed = true;
-    }
-
-    if(changed){
-      save(); render(); focusGrip(d.item.id);
-      toast("「" + d.item.text + "」を移動しました");
+      if(changed){
+        save(); render(); focusItemCheckbox(d.item.id);
+        toast("「" + d.item.text + "」を移動しました");
+        return;
+      }
+      d.siblings.forEach(function(sib){ sib.el.style.transform = ""; });
+      d.li.classList.remove("held");
+      d.li.style.setProperty("--drag-y", "0px");
+      setLift(d.li, 0);
     } else {
-      d.siblings.forEach(function(s){ s.el.style.transform = ""; });
-      d.li.classList.remove("dragging");
-      d.li.style.transform = "";
+      if(d.movedFar){
+        suppressClickId = d.item.id;
+        suppressClickUntil = Date.now() + 600;
+      }
+      d.li.classList.remove("pressing");
+      setLift(d.li, 0);
     }
   }
 
-  // keyboard alternative: focus the grip, then ArrowUp / ArrowDown
+  function focusItemCheckbox(id){
+    Array.prototype.forEach.call(itemsEl.children, function(li){
+      if(li.dataset.id === id){
+        var input = li.querySelector('input[type="checkbox"]');
+        if(input){ try{ input.focus({ preventScroll:true }); }catch(e){ input.focus(); } }
+      }
+    });
+  }
+
+  // キーボード代替：チェック欄で Alt+上下キー
   function moveItemByKeyboard(item, dir){
     var list = currentList();
     var visible = list.filter(function(it){ return !(it.done && cur().hideDone); });
@@ -2086,8 +2436,62 @@
     list.splice(list.indexOf(item), 1);
     list.splice(list.indexOf(target) + (dir > 0 ? 1 : 0), 0, item);
     list.forEach(function(it, i){ it.ord = i; });
-    save(); render(); focusGrip(item.id);
+    save(); render(); focusItemCheckbox(item.id);
     toast("「" + item.text + "」を" + (dir < 0 ? "上" : "下") + "へ移動しました");
+  }
+
+  // ---------- 初回だけの見本アニメーション ----------
+  var demoTimer = null;
+  var demoRow = null;
+  function markReorderDemoSeen(){
+    if(!state.reorderDemoSeen){
+      state.reorderDemoSeen = true;
+      save();
+    }
+  }
+  function cancelReorderDemo(markSeen){
+    if(demoTimer){ clearTimeout(demoTimer); demoTimer = null; }
+    if(demoRow){
+      demoRow.classList.remove("demo");
+      var dot = demoRow.querySelector(".press-dot");
+      if(dot) dot.remove();
+      demoRow = null;
+    }
+    if(markSeen) markReorderDemoSeen();
+  }
+  function startReorderDemoIfNeeded(){
+    if(state.reorderDemoSeen) return;
+    if(window.matchMedia &&
+       window.matchMedia("(prefers-reduced-motion: reduce)").matches){
+      markReorderDemoSeen();
+      return;
+    }
+    demoTimer = setTimeout(function(){
+      demoTimer = null;
+      if(press){ markReorderDemoSeen(); return; }
+      var visibleEls = visibleItemEls();
+      if(visibleEls.length < 2) return;
+      demoRow = visibleEls[1];
+      var dot = document.createElement("span");
+      dot.className = "press-dot";
+      dot.setAttribute("aria-hidden", "true");
+      demoRow.appendChild(dot);
+      demoRow.classList.add("demo");
+      markReorderDemoSeen();
+      var finish = function(){
+        if(demoRow){
+          demoRow.classList.remove("demo");
+          if(dot.parentNode) dot.remove();
+          demoRow = null;
+        }
+      };
+      demoRow.addEventListener("animationend", function handler(e){
+        if(e.animationName !== "demo-lift") return;
+        demoRow.removeEventListener("animationend", handler);
+        finish();
+      });
+      setTimeout(finish, 2800);
+    }, 700);
   }
 
   // add item
@@ -2143,16 +2547,43 @@
   document.addEventListener("keydown", function(e){
     if(e.key === "Escape"){
       closeSheet(); closeDeleted(); closeStoreSheet(); closeDeparture();
+      closeUrlQr(); closeOtsukaiQr(); closeHelp();
       hideSameNamePrompt();
     }
   });
 
+  // ---------- help (このアプリでできること) ----------
+  function openHelp(){
+    hideToast();
+    $("helpOverlay").classList.add("open");
+    $("helpTitle").focus();
+  }
+  function closeHelp(){
+    if(!$("helpOverlay").classList.contains("open")) return;
+    $("helpOverlay").classList.remove("open");
+    $("helpBtn").focus();
+  }
+  $("helpBtn").addEventListener("click", openHelp);
+  $("closeHelpBtn").addEventListener("click", closeHelp);
+  $("helpOverlay").addEventListener("click", function(e){
+    if(e.target === $("helpOverlay")) closeHelp();
+  });
+
   // save (export)
+  // 全体バックアップのファイル名。店名は入れず、保存した日時だけ付ける。
+  // 例：zenbu-sorotta-okaimono-checklist_2026-12-22_2110.json
+  function backupFileName(now){
+    var d = now || new Date();
+    var pad = function(n){ return ("0" + n).slice(-2); };
+    return "zenbu-sorotta-okaimono-checklist_" +
+      d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+      "_" + pad(d.getHours()) + pad(d.getMinutes()) + ".json";
+  }
   $("exportBtn").addEventListener("click", function(){
     var data = JSON.stringify(state, null, 2);
     openSheet(
-      "リストの保存",
-      "買い物リストのデータを保存します（すべての店と、その順番・色・現在の店・各店の✕した品物も含みます）。コピーしてメモに貼るか、ファイルで保存してください。別の端末では「読込」に貼り付ければ移せます。",
+      "すべての店をまとめて保存",
+      "すべての店をまとめて保存します（各店の品物・順番・色・✕した品物、現在の店、テーマも含みます）。コピーしてメモに貼るか、ファイルで保存してください。ファイル名には保存した日時が付きます。別の端末では「読込」に貼り付ければ移せます。",
       data,
       [
         { label:"コピーする", primary:true, onClick:function(){
@@ -2171,7 +2602,7 @@
             var blob = new Blob([data], { type:"application/json" });
             var a = document.createElement("a");
             a.href = URL.createObjectURL(blob);
-            a.download = "zenbu-sorotta-okaimono-checklist.json";
+            a.download = backupFileName();
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -2349,6 +2780,18 @@
     addBtn.setAttribute("aria-label", "店を追加");
     addBtn.addEventListener("click", openAddStore);
     bar.appendChild(addBtn);
+
+    // 「おつかいQR」は店を追加ボタンの右側。今の店のリストを渡すボタン。
+    var otsukaiBtn = document.createElement("button");
+    otsukaiBtn.type = "button";
+    otsukaiBtn.className = "store-btn otsukai-btn";
+    otsukaiBtn.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM5 5v4h4V5zM13 3h8v8h-8zM15 5v4h4V5zM3 13h8v8H3zM5 15v4h4v-4zM13 13h3v3h-3zM18 13h3v3h-3zM13 18h3v3h-3zM18 18h3v3h-3z"/></svg>' +
+      '<span class="store-name">おつかいQR</span>';
+    otsukaiBtn.setAttribute("aria-label", "おつかいQRを作る（今の店のリストを渡す）");
+    otsukaiBtn.title = "今の店のリストをQRで渡す";
+    otsukaiBtn.addEventListener("click", openOtsukaiQr);
+    bar.appendChild(otsukaiBtn);
 
     if(!storeBarInitialized){
       storeBarInitialized = true;
@@ -2544,7 +2987,7 @@
   function renderManageStores(focusStoreId, focusKind){
     var body = openStoreSheet("お店の管理");
     var p = document.createElement("p");
-    p.textContent = "≡ をドラッグすると店ボタンの順番が変わります（上下キーでも移動できます）。名前は書き換えて「保存」を押してね。色を選ぶと、その店に切り替えたときの色が変わります。";
+    p.textContent = "矢印のつまみをドラッグすると店ボタンの順番が変わります（上下キーでも移動できます）。名前は書き換えて「保存」を押してね。色を選ぶと、その店に切り替えたときの色が変わります。";
     body.appendChild(p);
 
     var listEl = document.createElement("div");
@@ -2562,7 +3005,7 @@
       var grip = document.createElement("button");
       grip.type = "button";
       grip.className = "manage-grip";
-      grip.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>';
+      grip.innerHTML = '<svg viewBox="0 0 24 36" aria-hidden="true"><path d="M5 10 L12 3 L19 10"/><circle cx="9" cy="18" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.6" fill="currentColor" stroke="none"/><path d="M5 26 L12 33 L19 26"/></svg>';
       grip.setAttribute("aria-label", store.name + " の順番を並び替え（ドラッグ、または上下キーで移動）");
       grip.title = "つまんでドラッグで並び替え（上下キーでも移動できます）";
       grip.addEventListener("contextmenu", function(e){ e.preventDefault(); });
@@ -2890,7 +3333,574 @@
     restartSameNameTimer();
   }
 
+  // ---------- QRコード（アプリURLとおつかいQR） ----------
+  var APP_URL = "https://mi2t-apps.github.io/shopping-checklist/";
+  // 本番公開時は data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4yMi4xIn0= の version も同じ新しい値に更新する。
+  var APP_VERSION = "2026.12.22.1";
+  // 品物名合計の目安は150〜200文字。QRが細かくなりすぎる場合も出さない。
+  var MAX_OTSUKAI_CHARS = 200;
+  var MAX_QR_MODULES = 93;
+
+  function makeQr(text){
+    if(typeof qrcode !== "function") return null;
+    try{
+      var qr = qrcode(0, "M");
+      qr.addData(text);
+      qr.make();
+      return qr;
+    }catch(e){
+      return null;
+    }
+  }
+  // おつかいQRは、URL部分をByteモード、データ部分を英数字モードで入れる。
+  // 英数字モードは1文字あたりの容量が小さいので、同じ内容でもQRが粗くなる。
+  function makeOtsukaiQr(data){
+    if(typeof qrcode !== "function") return null;
+    try{
+      var qr = qrcode(0, "M");
+      qr.addData(APP_URL + "#otsukai=");
+      qr.addData(data, "Alphanumeric");
+      qr.make();
+      return qr;
+    }catch(e){
+      return null;
+    }
+  }
+  function drawQrOnCtx(ctx, qr, x, y, sizePx){
+    var modules = qr.getModuleCount();
+    var quiet = 4;
+    var scale = Math.max(1, Math.floor(sizePx / (modules + quiet * 2)));
+    var size = scale * (modules + quiet * 2);
+    var ox = x + Math.floor((sizePx - size) / 2);
+    var oy = y + Math.floor((sizePx - size) / 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(ox, oy, size, size);
+    ctx.fillStyle = "#000000";
+    for(var r = 0; r < modules; r++){
+      for(var c = 0; c < modules; c++){
+        if(qr.isDark(r, c)){
+          ctx.fillRect(ox + (c + quiet) * scale, oy + (r + quiet) * scale, scale, scale);
+        }
+      }
+    }
+    return size;
+  }
+  function drawQrCanvas(canvas, qr, targetPx){
+    var modules = qr.getModuleCount();
+    var quiet = 4;
+    var scale = Math.max(1, Math.floor(targetPx / (modules + quiet * 2)));
+    var size = scale * (modules + quiet * 2);
+    canvas.width = size;
+    canvas.height = size;
+    drawQrOnCtx(canvas.getContext("2d"), qr, 0, 0, size);
+  }
+
+  // ----- アプリURLのQR（リスト内容は含めない） -----
+  function openUrlQr(){
+    var qr = makeQr(APP_URL);
+    if(!qr){ toast("QRコードを作れませんでした"); return; }
+    hideToast();
+    drawQrCanvas($("urlQrCanvas"), qr, 640);
+    $("urlQrOverlay").classList.add("open");
+    $("urlQrTitle").focus();
+  }
+  function closeUrlQr(){
+    if(!$("urlQrOverlay").classList.contains("open")) return;
+    $("urlQrOverlay").classList.remove("open");
+    $("urlQrBtn").focus();
+  }
+  $("urlQrBtn").addEventListener("click", openUrlQr);
+  $("closeUrlQrBtn").addEventListener("click", closeUrlQr);
+  $("urlQrOverlay").addEventListener("click", function(e){
+    if(e.target === $("urlQrOverlay")) closeUrlQr();
+  });
+
+  // ----- おつかいQRのデータ形式 -----
+  // URLの #otsukai= の後ろに、店名と品物名・順番だけを入れる。
+  // チェック状態・✕した品物・色テーマは含めない。
+  // 最初の36項目にある品物は番号で表してQRを粗く保ち、それ以外は
+  // UTF-8のまま入れる。全体はQRの英数字モードで使える43文字に変換して
+  // URLの#以降に載せる（base64よりQRが粗く保てる）。
+  function utf8Encode(str){
+    if(window.TextEncoder) return Array.from(new TextEncoder().encode(str));
+    var bin = unescape(encodeURIComponent(str));
+    var bytes = [];
+    for(var i = 0; i < bin.length; i++) bytes.push(bin.charCodeAt(i));
+    return bytes;
+  }
+  function utf8Decode(bytes){
+    if(window.TextDecoder){
+      return new TextDecoder("utf-8", { fatal:true }).decode(new Uint8Array(bytes));
+    }
+    var bin = "";
+    bytes.forEach(function(b){ bin += String.fromCharCode(b); });
+    return decodeURIComponent(escape(bin));
+  }
+  // QRの英数字モードで使える文字のうち、URLの#以降にそのまま置ける43文字
+  var OTSUKAI_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ$*+-./:";
+  function bytesToBase43(bytes){
+    var digits = [0];
+    bytes.forEach(function(byte){
+      var carry = byte;
+      for(var i = 0; i < digits.length; i++){
+        carry += digits[i] * 256;
+        digits[i] = carry % 43;
+        carry = Math.floor(carry / 43);
+      }
+      while(carry > 0){
+        digits.push(carry % 43);
+        carry = Math.floor(carry / 43);
+      }
+    });
+    return digits.reverse().map(function(d){
+      return OTSUKAI_ALPHABET.charAt(d);
+    }).join("");
+  }
+  function base43ToBytes(text){
+    if(!text || text.length > 1400) return null;
+    var bytes = [0];
+    for(var i = 0; i < text.length; i++){
+      var digit = OTSUKAI_ALPHABET.indexOf(text.charAt(i));
+      if(digit < 0) return null;
+      var carry = digit;
+      for(var j = 0; j < bytes.length; j++){
+        carry += bytes[j] * 43;
+        bytes[j] = carry % 256;
+        carry = Math.floor(carry / 256);
+      }
+      while(carry > 0){
+        bytes.push(carry % 256);
+        carry = Math.floor(carry / 256);
+      }
+    }
+    return bytes.reverse();
+  }
+  function charCount(str){ return Array.from(str).length; }
+
+  function encodeOtsukaiData(storeName, itemNames){
+    var bytes = [1];
+    var nameBytes = utf8Encode(storeName);
+    bytes.push(nameBytes.length);
+    bytes = bytes.concat(nameBytes);
+    bytes.push(itemNames.length);
+    itemNames.forEach(function(name){
+      var idx = DEFAULT_ITEMS.indexOf(name);
+      if(idx >= 0 && idx < 128){
+        bytes.push(128 + idx);
+      } else {
+        var itemBytes = utf8Encode(name);
+        bytes.push(0, itemBytes.length);
+        bytes = bytes.concat(itemBytes);
+      }
+    });
+    return bytesToBase43(bytes);
+  }
+
+  // 壊れた・不正なデータは null を返し、既存データには触らない。
+  function decodeOtsukaiData(text){
+    var bytes = base43ToBytes(text);
+    if(!bytes || bytes.length < 3 || bytes[0] !== 1) return null;
+    var pos = 1;
+    var readText = function(){
+      if(pos >= bytes.length) return null;
+      var len = bytes[pos++];
+      if(len === 0 || pos + len > bytes.length) return null;
+      var slice = bytes.slice(pos, pos + len);
+      pos += len;
+      try{ return utf8Decode(slice); }catch(e){ return null; }
+    };
+    var storeName = readText();
+    if(storeName === null || charCount(storeName) > 30) return null;
+    if(pos >= bytes.length) return null;
+    var count = bytes[pos++];
+    if(count < 1 || count > 220) return null;
+    var items = [];
+    var totalChars = 0;
+    for(var i = 0; i < count; i++){
+      if(pos >= bytes.length) return null;
+      var marker = bytes[pos++];
+      var name;
+      if(marker >= 128){
+        var idx = marker - 128;
+        if(idx >= DEFAULT_ITEMS.length) return null;
+        name = DEFAULT_ITEMS[idx];
+      } else if(marker === 0){
+        name = readText();
+        if(name === null) return null;
+      } else {
+        return null;
+      }
+      if(!name.trim() || charCount(name) > 60) return null;
+      totalChars += charCount(name);
+      if(totalChars > 240) return null;
+      items.push(name);
+    }
+    if(pos !== bytes.length) return null;
+    return { name:storeName, items:items };
+  }
+
+  // ----- おつかいQRのカード画像 -----
+  var otsukaiCard = null; // { store, qr } 画像保存・共有用
+  function roundedRectPath(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+  }
+  function fitText(ctx, text, maxWidth){
+    if(ctx.measureText(text).width <= maxWidth) return text;
+    var chars = Array.from(text);
+    while(chars.length && ctx.measureText(chars.join("") + "…").width > maxWidth){
+      chars.pop();
+    }
+    return chars.join("") + "…";
+  }
+  function drawOtsukaiCard(store, qr){
+    var canvas = $("otsukaiCanvas");
+    canvas.width = 1080;
+    canvas.height = 1350;
+    var ctx = canvas.getContext("2d");
+    var font = '"M PLUS Rounded 1c","Hiragino Maru Gothic ProN","Hiragino Sans",sans-serif';
+
+    var grad = ctx.createLinearGradient(0, 0, 1080, 1350);
+    grad.addColorStop(0, "#ffcf4d");
+    grad.addColorStop(.55, "#ffe9bd");
+    grad.addColorStop(1, "#ffd6e4");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = "rgba(255,255,255,.35)";
+    for(var dy = 36; dy < 1350; dy += 72){
+      for(var dx = (dy % 144 === 36 ? 36 : 72); dx < 1080; dx += 72){
+        ctx.beginPath();
+        ctx.arc(dx, dy, 7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.save();
+    ctx.shadowColor = "rgba(160,95,10,.28)";
+    ctx.shadowBlur = 34;
+    ctx.shadowOffsetY = 14;
+    ctx.fillStyle = "#fffdf8";
+    roundedRectPath(ctx, 54, 54, 972, 1242, 52);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = "#f5a800";
+    ctx.lineWidth = 6;
+    roundedRectPath(ctx, 54, 54, 972, 1242, 52);
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#4a3520";
+    ctx.font = "800 44px " + font;
+    ctx.fillText("全部そろった！おかいものチェックリスト", 540, 148);
+
+    ctx.fillStyle = "#d6336c";
+    ctx.font = "800 92px " + font;
+    ctx.fillText("おつかいQR", 540, 248);
+
+    ctx.fillStyle = "#4a3520";
+    ctx.font = "800 58px " + font;
+    ctx.fillText(fitText(ctx, store.name, 880), 540, 338);
+
+    ctx.fillStyle = "#8a7156";
+    ctx.font = "700 38px " + font;
+    ctx.fillText("全" + store.items.length + "個のリスト", 540, 394);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#f3ddba";
+    ctx.lineWidth = 4;
+    roundedRectPath(ctx, 226, 428, 628, 628, 28);
+    ctx.fill();
+    ctx.stroke();
+    drawQrOnCtx(ctx, qr, 230, 432, 620);
+
+    // 品物名のプレビュー（2行まで）
+    ctx.fillStyle = "#4a3520";
+    ctx.font = "700 36px " + font;
+    var preview = store.items.map(function(it){ return it.text; }).join("・");
+    var lines = [];
+    var rest = preview;
+    while(rest && lines.length < 2){
+      if(ctx.measureText(rest).width <= 880){ lines.push(rest); rest = ""; break; }
+      var chars = Array.from(rest);
+      var cut = chars.length;
+      while(cut > 0 && ctx.measureText(chars.slice(0, cut).join("")).width > 880) cut--;
+      if(lines.length === 1){
+        lines.push(fitText(ctx, rest, 880));
+        rest = "";
+      } else {
+        lines.push(chars.slice(0, cut).join(""));
+        rest = chars.slice(cut).join("");
+      }
+    }
+    lines.forEach(function(line, i){
+      ctx.fillText(line, 540, 1112 + i * 50);
+    });
+
+    ctx.fillStyle = "#d6336c";
+    ctx.font = "800 36px " + font;
+    ctx.fillText("QRを読み取ると、新しい店としてリストを追加できます", 540, 1222);
+    ctx.fillStyle = "#8a7156";
+    ctx.font = "700 28px " + font;
+    ctx.fillText("mi2t-apps.github.io/shopping-checklist", 540, 1268);
+  }
+
+  function canShareFiles(){
+    try{
+      return !!(navigator.canShare && window.File &&
+        navigator.canShare({ files:[new File([""], "otsukai-qr.png", { type:"image/png" })] }));
+    }catch(e){
+      return false;
+    }
+  }
+
+  function openOtsukaiQr(){
+    hideToast();
+    var store = cur();
+    var names = store.items.map(function(it){ return it.text; });
+    var totalChars = names.reduce(function(sum, n){ return sum + charCount(n); }, 0);
+    var desc = $("otsukaiDesc");
+    var tooBig = $("otsukaiTooBig");
+    var canvas = $("otsukaiCanvas");
+    var note = $("otsukaiNote");
+    otsukaiCard = null;
+
+    var showMessage = function(main, detail){
+      desc.textContent = "";
+      canvas.hidden = true;
+      tooBig.hidden = false;
+      tooBig.innerHTML = "";
+      tooBig.appendChild(document.createTextNode(main));
+      if(detail){
+        var d = document.createElement("span");
+        d.className = "detail";
+        d.textContent = detail;
+        tooBig.appendChild(d);
+      }
+      $("otsukaiSaveBtn").hidden = true;
+      $("otsukaiShareBtn").hidden = true;
+      note.textContent = "";
+    };
+
+    if(names.length === 0){
+      showMessage("「" + store.name + "」のリストは空っぽです",
+        "下の欄から買うものを追加してから、おつかいQRを作ってね。");
+    } else if(totalChars > MAX_OTSUKAI_CHARS){
+      showMessage("品物が多すぎるので、リストを分けてください",
+        "今は" + names.length + "個・品物名の合計" + totalChars +
+        "文字です。目安は合計150〜200文字くらいまでだよ。");
+    } else {
+      var qr = makeOtsukaiQr(encodeOtsukaiData(store.name, names));
+      if(!qr || qr.getModuleCount() > MAX_QR_MODULES){
+        showMessage("品物が多すぎるので、リストを分けてください",
+          "今は" + names.length + "個・品物名の合計" + totalChars +
+          "文字で、QRコードが細かくなりすぎて読み取りにくくなるため表示していません。目安は合計150〜200文字くらいまでだよ。");
+      } else {
+        desc.textContent = "「" + store.name + "」の" + names.length +
+          "個を渡せます。読み取った側では、既存の店を上書きせず新しい店として追加されます。";
+        tooBig.hidden = true;
+        canvas.hidden = false;
+        $("otsukaiSaveBtn").hidden = false;
+        $("otsukaiShareBtn").hidden = false;
+        otsukaiCard = { store:store, qr:qr };
+        drawOtsukaiCard(store, qr);
+        if(document.fonts && document.fonts.ready){
+          document.fonts.ready.then(function(){
+            if(otsukaiCard && $("otsukaiOverlay").classList.contains("open")){
+              drawOtsukaiCard(otsukaiCard.store, otsukaiCard.qr);
+            }
+          });
+        }
+        note.textContent =
+          "QRを持っている人は店名と品物名を読めるので、個人名などは入れないでね。" +
+          (canShareFiles()
+            ? "「共有する」を押すと共有メニューが開いて、LINEなどへ送れます。"
+            : "この端末では共有メニューを開けないので、「画像を保存」してから送ってね。");
+      }
+    }
+    $("otsukaiOverlay").classList.add("open");
+    $("otsukaiTitle").focus();
+  }
+  function closeOtsukaiQr(){
+    if(!$("otsukaiOverlay").classList.contains("open")) return;
+    $("otsukaiOverlay").classList.remove("open");
+    otsukaiCard = null;
+    var btn = $("storeBar").querySelector(".otsukai-btn");
+    if(btn) btn.focus();
+  }
+  $("closeOtsukaiBtn").addEventListener("click", closeOtsukaiQr);
+  $("otsukaiOverlay").addEventListener("click", function(e){
+    if(e.target === $("otsukaiOverlay")) closeOtsukaiQr();
+  });
+
+  function otsukaiCanvasBlob(){
+    return new Promise(function(resolve){
+      var canvas = $("otsukaiCanvas");
+      if(canvas.toBlob){
+        canvas.toBlob(function(blob){ resolve(blob); }, "image/png");
+      } else {
+        resolve(null);
+      }
+    });
+  }
+  $("otsukaiSaveBtn").addEventListener("click", function(){
+    if(!otsukaiCard) return;
+    otsukaiCanvasBlob().then(function(blob){
+      var a = document.createElement("a");
+      if(blob){
+        a.href = URL.createObjectURL(blob);
+      } else {
+        a.href = $("otsukaiCanvas").toDataURL("image/png");
+      }
+      a.download = "otsukai-qr.png";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if(blob) setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+      toast("おつかいQRの画像を保存しました");
+    });
+  });
+  $("otsukaiShareBtn").addEventListener("click", function(){
+    if(!otsukaiCard) return;
+    if(!canShareFiles()){
+      toast("この端末では共有メニューを開けません。「画像を保存」してから送ってね");
+      return;
+    }
+    otsukaiCanvasBlob().then(function(blob){
+      if(!blob){
+        toast("画像を作れませんでした。「画像を保存」を試してね");
+        return;
+      }
+      var file = new File([blob], "otsukai-qr.png", { type:"image/png" });
+      if(!navigator.canShare({ files:[file] })){
+        toast("この端末では共有メニューを開けません。「画像を保存」してから送ってね");
+        return;
+      }
+      navigator.share({
+        files:[file],
+        title:"おつかいQR",
+        text:"おつかいQRです。読み取ると買い物リストを追加できます。"
+      }).catch(function(err){
+        if(err && err.name === "AbortError") return;
+        toast("共有できませんでした。「画像を保存」してから送ってね");
+      });
+    });
+  });
+
+  // ----- おつかいQRの受け取り -----
+  function uniqueStoreName(base){
+    var name = (base || "").trim().slice(0, 30) || "おつかいリスト";
+    if(!storeNameTaken(name, null)) return name;
+    for(var n = 2; n < 100; n++){
+      var suffix = " " + n;
+      var candidate = name.slice(0, 30 - suffix.length) + suffix;
+      if(!storeNameTaken(candidate, null)) return candidate;
+    }
+    return name;
+  }
+  function clearOtsukaiHash(){
+    try{
+      history.replaceState(null, "", location.pathname + location.search);
+    }catch(e){}
+  }
+  function handleOtsukaiHash(){
+    var hash = location.hash || "";
+    if(hash.indexOf("#otsukai=") !== 0) return;
+    var payload = hash.slice("#otsukai=".length);
+    try{ payload = decodeURIComponent(payload); }catch(e){}
+    var data = decodeOtsukaiData(payload);
+    clearOtsukaiHash();
+    if(!data){
+      // 壊れたデータは安全に無視して、既存データを壊さない
+      toast("リストを読み取れませんでした");
+      return;
+    }
+    var store = makeStore(
+      uniqueStoreName(data.name),
+      data.items.map(function(name, i){
+        return makeItem(name, i, inferDefaultIndex(name));
+      }),
+      [], false, suggestedStoreColor()
+    );
+    state.stores.push(store);
+    state.currentStoreId = store.id;
+    editingId = null; editingDraft = "";
+    pendingSameName = null;
+    hideSameNamePrompt();
+    save(); render();
+    ensureCurrentStoreVisible();
+    toast("「" + store.name + "」を新しい店として追加しました");
+  }
+  window.addEventListener("hashchange", handleOtsukaiHash);
+
+  // ---------- 新しい版があります ----------
+  // 起動時（と画面に戻ったとき）に data:application/json;base64,eyJ2ZXJzaW9uIjoiMjAyNi4xMi4yMi4xIn0= を確認し、
+  // このページの版と違えば小さく知らせる。確認できない場合は表示しない。
+  // プレビューで見た目を確認するときは ?update-preview=1 を付ける。
+  var updateDismissed = false;
+  var lastUpdateCheck = 0;
+  function showUpdateBanner(){
+    if(updateDismissed) return;
+    var banner = $("updateBanner");
+    banner.hidden = false;
+    void banner.offsetWidth;
+    banner.classList.add("show");
+  }
+  function hideUpdateBanner(){
+    var banner = $("updateBanner");
+    banner.classList.remove("show");
+    setTimeout(function(){
+      if(!banner.classList.contains("show")) banner.hidden = true;
+    }, 280);
+  }
+  $("updateReloadBtn").addEventListener("click", function(){
+    save();
+    location.reload();
+  });
+  $("updateDismissBtn").addEventListener("click", function(){
+    updateDismissed = true;
+    hideUpdateBanner();
+  });
+  function checkForUpdate(){
+    if(updateDismissed) return;
+    if(/[?&]update-preview(=|&|$)/.test(location.search || "")){
+      showUpdateBanner();
+      return;
+    }
+    if(location.protocol !== "http:" && location.protocol !== "https:") return;
+    var now = Date.now();
+    if(now - lastUpdateCheck < 60000) return;
+    lastUpdateCheck = now;
+    try{
+      fetch("assets/version.json?t=" + now, { cache:"no-store" })
+        .then(function(res){ return res.ok ? res.json() : null; })
+        .then(function(data){
+          if(data && typeof data.version === "string" &&
+             data.version !== APP_VERSION){
+            showUpdateBanner();
+          }
+        })
+        .catch(function(){ /* 確認できない場合は表示しない */ });
+    }catch(e){}
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "visible") checkForUpdate();
+  });
+
+
   render();
+  handleOtsukaiHash();
+  startReorderDemoIfNeeded();
+  checkForUpdate();
 })();
 </script>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "f3abeae1cbe046dd98354bfd9ea2f51e"}'></script><!-- End Cloudflare Web Analytics -->
