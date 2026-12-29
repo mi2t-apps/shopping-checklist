@@ -16,8 +16,9 @@ function names(store) { return store.items.map((it) => it.text); }
 function clone(v) { return JSON.parse(JSON.stringify(v)); }
 // What an older version keeps when it reads and re-saves new data:
 // store id/name/color/hideDone/items/deleted, theme, current store,
-// deletedSort, reorderDemoSeen. initialKind, initialKindsAssigned
-// and noticeSuppressedDate are dropped.
+// deletedSort, reorderDemoSeen. initialKind, initialKindsAssigned,
+// noticeSuppressedDate, lastOpenedDate, and each deleted entry's
+// reviveNext flag are dropped.
 function throughOldVersion(state) {
   return {
     version: 2,
@@ -28,7 +29,12 @@ function throughOldVersion(state) {
     currentStoreId: state.currentStoreId,
     stores: state.stores.map((st) => ({
       id: st.id, name: st.name, color: st.color, hideDone: st.hideDone,
-      items: clone(st.items), deleted: clone(st.deleted)
+      items: clone(st.items),
+      deleted: st.deleted.map((entry) => {
+        const kept = clone(entry);
+        delete kept.reviveNext;
+        return kept;
+      })
     }))
   };
 }
@@ -51,6 +57,7 @@ test("new visitor starts with いつもの店 36 + 100均 10", () => {
   assert.strictEqual(L.initialKindOf(s.stores[0]), "usual");
   assert.strictEqual(L.initialKindOf(s.stores[1]), "hyakuen");
   assert.strictEqual(s.noticeSuppressedDate, null);
+  assert.strictEqual(s.lastOpenedDate, L.todayKey());
 });
 
 test("existing version 2 data gains no 100均; usual migrates", () => {
@@ -234,7 +241,7 @@ test("おつかいQR format is unchanged from the old version", () => {
 
 test("reorder demo: first open and update show once, same version never", () => {
   const current = L.APP_VERSION;
-  assert.strictEqual(L.validAppVersion(current), "2026.12.29.1");
+  assert.strictEqual(L.validAppVersion(current), "2026.12.29.2");
   assert.notStrictEqual(L.DEMO_STORAGE_KEY, L.STORAGE_KEY);
   // Brand-new visitor: no record yet.
   assert.strictEqual(
@@ -323,6 +330,195 @@ test("demo record is separate from main data and old backups", () => {
   assert.strictEqual(L.initialKindOf(back.stores[0]), "usual");
   assert.strictEqual(
     L.shouldShowReorderDemoOnOpen(demoBefore, L.APP_VERSION), false);
+});
+
+test("✕へ移すとチェックが外れる（今日だけ外す・通常とも）", () => {
+  for (const reviveNext of [true, false]) {
+    const store = L.makeStore("店", [
+      L.makeItem("米", 0, 0), L.makeItem("パン", 1, 1), L.makeItem("牛乳", 2, 3)
+    ], [], false, "yamabuki");
+    store.items[1].done = true; // checked before removing
+    const entry = L.moveItemToDeleted(store, store.items[1], reviveNext, 12345);
+    assert.strictEqual(entry.done, false);
+    assert.strictEqual(entry.reviveNext, reviveNext);
+    assert.strictEqual(entry.deletedAt, 12345);
+    assert.deepStrictEqual(names(store), ["米", "牛乳"]);
+    assert.strictEqual(store.deleted.length, 1);
+    // Restoring by hand the same day brings it back unchecked,
+    // in its original spot.
+    assert.strictEqual(L.insertDeletedEntry(store, entry), true);
+    assert.deepStrictEqual(names(store), ["米", "パン", "牛乳"]);
+    assert.strictEqual(store.items[1].done, false);
+    assert.strictEqual(store.deleted.length, 0);
+  }
+  const store = L.makeStore("店", [L.makeItem("米", 0)], [], false, "mint");
+  assert.strictEqual(
+    L.moveItemToDeleted(store, L.makeItem("パン", 1), true), null);
+});
+
+test("既存の✕した品物のチェックは一括で外さない", () => {
+  const s = L.sanitizeState({
+    version: 2, theme: "light", lightThemeDefaultApplied: true,
+    initialKindsAssigned: true, lastOpenedDate: "2026-12-29",
+    currentStoreId: "s1",
+    stores: [{ id: "s1", name: "店", color: "sky", hideDone: false,
+      items: [{ id: "a", text: "米", done: true, ord: 0 }],
+      deleted: [
+        { id: "b", text: "パン", done: true, index: 1, ord: 1, deletedAt: 1 },
+        { id: "c", text: "牛乳", done: true, index: 2, ord: 2, deletedAt: 2,
+          reviveNext: true }
+      ] }]
+  }, new Date(2026, 11, 29, 12));
+  // Already-deleted checked entries stay as saved; the flag is
+  // read when present and defaults to plain deleted when absent.
+  assert.strictEqual(s.stores[0].deleted[0].done, true);
+  assert.strictEqual(s.stores[0].deleted[0].reviveNext, false);
+  assert.strictEqual(s.stores[0].deleted[1].done, true);
+  assert.strictEqual(s.stores[0].deleted[1].reviveNext, true);
+  assert.strictEqual(s.lastOpenedDate, "2026-12-29");
+});
+
+test("買い物完了：今の店だけ復活＋チェック全部外し、他店はそのまま", () => {
+  const s = L.defaultState(new Date(2026, 11, 29, 12));
+  const a = s.stores[0], b = s.stores[1];
+  // Store A: two checked, one 今日だけ外す, one plain ✕.
+  a.items[0].done = true; a.items[2].done = true;
+  const reviveEntry = L.moveItemToDeleted(a, a.items[1], true, 100);
+  const plainEntry = L.moveItemToDeleted(
+    a, a.items.find((it) => it.text === "牛乳"), false, 200);
+  assert.strictEqual(reviveEntry.text, "パン");
+  // Store B: a check and a 今日だけ外す of its own.
+  b.items[0].done = true;
+  L.moveItemToDeleted(b, b.items[1], true, 300);
+  const bNamesBefore = names(b);
+  s.noticeSuppressedDate = "2026-12-29";
+
+  const info = L.reviveStoreForNextTime(s, a, new Date(2026, 11, 29, 18));
+  assert.strictEqual(info.restored, 1);
+  assert.strictEqual(info.unchecked, 2);
+  assert.strictEqual(info.noticeCleared, true);
+  assert.strictEqual(s.noticeSuppressedDate, null);
+  // パン is back in its original spot, everything unchecked,
+  // plain ✕した牛乳 stays deleted.
+  assert.strictEqual(a.items[1].text, "パン");
+  assert.ok(a.items.every((it) => !it.done));
+  assert.deepStrictEqual(a.deleted.map((e) => e.text), ["牛乳"]);
+  assert.strictEqual(a.deleted[0], plainEntry);
+  // Other store untouched: check and 次回復活 both remain.
+  assert.deepStrictEqual(names(b), bNamesBefore);
+  assert.strictEqual(b.items[0].done, true);
+  assert.strictEqual(b.deleted.length, 1);
+  assert.strictEqual(b.deleted[0].reviveNext, true);
+});
+
+test("翌日：最初に開いた店だけ復活、店を切り替えても他店は戻らない", () => {
+  const day1 = new Date(2026, 11, 29, 20);
+  const day2 = new Date(2026, 11, 30, 9);
+  const s = L.defaultState(day1);
+  const a = s.stores[0], b = s.stores[1];
+  a.items[0].done = true;
+  L.moveItemToDeleted(a, a.items[1], true, 100); // パン 次回復活 (A)
+  L.moveItemToDeleted(a, a.items[1], false, 200); // たまご plain ✕ (A)
+  b.items[0].done = true;
+  L.moveItemToDeleted(b, b.items[1], true, 300); // ボールペン 次回復活 (B)
+  s.noticeSuppressedDate = "2026-12-29";
+  s.currentStoreId = a.id; // A opens first on day 2
+
+  const info = L.applyNewDayIfNeeded(s, day2);
+  assert.strictEqual(info.newDay, true);
+  assert.strictEqual(info.restored, 1);
+  assert.strictEqual(info.unchecked, 1);
+  assert.strictEqual(info.noticeCleared, true);
+  assert.strictEqual(s.lastOpenedDate, "2026-12-30");
+  assert.strictEqual(s.noticeSuppressedDate, null);
+  assert.strictEqual(a.items[1].text, "パン");
+  assert.ok(a.items.every((it) => !it.done));
+  assert.deepStrictEqual(a.deleted.map((e) => e.text), ["たまご"]);
+  // B is exactly as it was.
+  assert.strictEqual(b.items[0].done, true);
+  assert.strictEqual(b.deleted.length, 1);
+  assert.strictEqual(b.deleted[0].reviveNext, true);
+
+  // Switching to B later the same day revives nothing there.
+  s.currentStoreId = b.id;
+  assert.strictEqual(L.applyNewDayIfNeeded(s, day2), null);
+  assert.strictEqual(b.items[0].done, true);
+  assert.strictEqual(b.deleted.length, 1);
+
+  // The day after that, B opens first and only B revives.
+  const info3 = L.applyNewDayIfNeeded(s, new Date(2026, 11, 31, 9));
+  assert.strictEqual(info3.newDay, true);
+  assert.strictEqual(info3.restored, 1);
+  assert.ok(b.items.every((it) => !it.done));
+  assert.strictEqual(b.items[1].text, "ボールペン");
+});
+
+test("旧データ・未来日付では翌日復活しない（今日を記録するだけ）", () => {
+  const now = new Date(2026, 11, 30, 9);
+  // Version 1 backup: no lastOpenedDate, checked items and a
+  // checked deleted entry. Reading + first open changes nothing
+  // but recording today.
+  const v1 = L.sanitizeState({
+    version: 1, theme: "light",
+    items: [{ id: "a", text: "たまご", done: true, ord: 0 }],
+    deleted: [{ id: "b", text: "パン", done: true, index: 1, ord: 1,
+                deletedAt: 5 }],
+    hideDone: false
+  }, now);
+  assert.strictEqual(v1.lastOpenedDate, null);
+  const info = L.applyNewDayIfNeeded(v1, now);
+  assert.deepStrictEqual(info, { changed: true, newDay: false });
+  assert.strictEqual(v1.lastOpenedDate, "2026-12-30");
+  assert.strictEqual(v1.stores[0].items[0].done, true);
+  assert.strictEqual(v1.stores[0].deleted[0].done, true);
+
+  // A future lastOpenedDate (clock moved) never revives either.
+  const s = L.defaultState(now);
+  s.stores[0].items[0].done = true;
+  L.moveItemToDeleted(s.stores[0], s.stores[0].items[1], true, 100);
+  s.lastOpenedDate = "2027-01-05";
+  const future = L.applyNewDayIfNeeded(s, now);
+  assert.strictEqual(future.newDay, false);
+  assert.strictEqual(s.lastOpenedDate, "2026-12-30");
+  assert.strictEqual(s.stores[0].items[0].done, true);
+  assert.strictEqual(s.stores[0].deleted.length, 1);
+
+  // Same day: nothing changes, except a stale silenced date drops.
+  assert.strictEqual(L.applyNewDayIfNeeded(s, now), null);
+  s.noticeSuppressedDate = "2026-12-29";
+  assert.deepStrictEqual(L.applyNewDayIfNeeded(s, now),
+    { changed: true, newDay: false });
+  assert.strictEqual(s.noticeSuppressedDate, null);
+  assert.strictEqual(s.stores[0].items[0].done, true);
+});
+
+test("新版→旧版→新版でも店・品物・順番・チェック・✕・色・テーマが残る", () => {
+  const s = L.defaultState(new Date(2026, 11, 29, 12));
+  s.theme = "dark";
+  s.stores[0].items[0].done = true;
+  L.moveItemToDeleted(s.stores[0], s.stores[0].items[1], true, 100);
+  L.moveItemToDeleted(s.stores[1], s.stores[1].items[0], false, 200);
+  s.currentStoreId = s.stores[1].id;
+  const back = L.sanitizeState(throughOldVersion(clone(s)),
+    new Date(2026, 11, 29, 13));
+  assert.strictEqual(back.version, 2);
+  assert.strictEqual(back.theme, "dark");
+  assert.strictEqual(back.currentStoreId, back.stores[1].id);
+  assert.strictEqual(back.stores[0].color, "yamabuki");
+  assert.strictEqual(back.stores[1].color, "sky");
+  assert.strictEqual(back.stores[0].items[0].done, true);
+  assert.deepStrictEqual(names(back.stores[0]).slice(0, 3),
+    ["米", "たまご", "牛乳"]);
+  assert.deepStrictEqual(back.stores[0].deleted.map((e) => e.text), ["パン"]);
+  assert.deepStrictEqual(back.stores[1].deleted.map((e) => e.text), ["付箋"]);
+  // The additive fields are the only loss, and losing them is
+  // safe: no revival is invented on the next open.
+  assert.strictEqual(back.stores[0].deleted[0].reviveNext, false);
+  assert.strictEqual(back.lastOpenedDate, null);
+  const info = L.applyNewDayIfNeeded(back, new Date(2026, 11, 30, 9));
+  assert.strictEqual(info.newDay, false);
+  assert.strictEqual(back.stores[0].items[0].done, true);
+  assert.strictEqual(back.stores[0].deleted.length, 1);
 });
 
 console.log(passed + " tests passed");

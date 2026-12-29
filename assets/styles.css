@@ -516,6 +516,11 @@
   }
   .sheet .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
   .sheet .row .btn{min-width:110px}
+  .sheet h2:focus{outline:none}
+  /* ✕の選択肢は1行に1つ、押しやすく。注意書きは選択肢の下。 */
+  .sheet .row .btn.remove-choice-btn{flex:1 1 100%;min-height:52px;overflow-wrap:anywhere}
+  .sheet p.sheet-note{margin:14px 0 0;font-size:.86rem}
+  .sheet p.sheet-note[hidden]{display:none}
   .toast{
     position:fixed;left:50%;bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     transform:translate(-50%,16px);z-index:50;opacity:0;pointer-events:none;
@@ -593,6 +598,13 @@
   .deleted-list{display:flex;flex-direction:column}
   .deleted-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:16px}
   .deleted-row + .deleted-row{border-top:2px dashed var(--line)}
+  /* 今日だけ外した品物：買い物完了か翌日最初に開いたときに自動で
+     戻る。やわらかく色付けし、重複の色付けが重なるとそちらが勝つ。 */
+  .deleted-row.revive-next{
+    background:color-mix(in srgb,var(--yamabuki-pale) 62%,var(--card));
+    box-shadow:inset 0 0 0 2px var(--yamabuki);
+  }
+  .deleted-row.revive-next + .deleted-row{border-top-color:transparent}
   /* 重複：今のリストにもある品物と、この一覧の中で同じ名前が
      2件以上ある品物。色の付いた行＋「重複」バッジで示す。 */
   .deleted-row.duplicate{
@@ -603,6 +615,11 @@
   .deleted-main{flex:1;min-width:0}
   .deleted-text{font-weight:700;font-size:1rem;line-height:1.35;overflow-wrap:anywhere}
   .deleted-text.has-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .revive-badge{
+    flex:none;padding:2px 10px;border-radius:999px;
+    border:2px solid var(--yamabuki);background:var(--yamabuki-pale);color:var(--ink);
+    font-size:.78rem;font-weight:800;line-height:1.5;white-space:nowrap;
+  }
   .duplicate-badge{
     flex:none;padding:2px 10px;border-radius:999px;
     border:2px solid var(--pink);background:var(--card);color:var(--pink-deep);

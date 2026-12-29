@@ -33,14 +33,16 @@
           // the store format, the theme moving from the old "auto"
           // default (or no saved theme) to "light", the initial
           // store identity (kind + fixed id) being assigned to the
-          // original 「いつもの店」, and a stale same-name notice
-          // date being cleared. Once lightThemeDefaultApplied is
+          // original 「いつもの店」, a stale same-name notice
+          // date being cleared, and lastOpenedDate being recorded
+          // for the next-day revival. Once lightThemeDefaultApplied is
           // saved, an "auto" the user picks afterwards stays "auto".
           // Existing data never gains a 「100均」 store here; only
           // a brand-new visitor (no saved data at all) starts with it.
           if(!raw || !Array.isArray(raw.stores) ||
              raw.lightThemeDefaultApplied !== true ||
              raw.initialKindsAssigned !== true ||
+             !("lastOpenedDate" in raw) ||
              (raw.noticeSuppressedDate &&
               raw.noticeSuppressedDate !== parsed.noticeSuppressedDate) ||
              raw.stores.some(function(st){
@@ -66,7 +68,9 @@
   function save(){
     try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){}
   }
-  if(migratedOnLoad) save();
+  // The migrated / new-day state is written back at startup,
+  // before the first render, once applyNewDayIfNeeded has settled
+  // lastOpenedDate (see the bottom of this file).
 
   function cur(){
     for(var i = 0; i < state.stores.length; i++){
@@ -109,8 +113,8 @@
 
   // ---------- 「今日はこのお知らせを出さない」 ----------
   // One switch for every item and every store, for today only.
-  // Cleared by the 「出す」 button, by the next day, and by
-  // 「次回用に全部外す」.
+  // Cleared by the 「出す」 button, by shopping completion, and by
+  // the next day.
   function isNoticeSuppressed(){
     return L.isNoticeSuppressed(state);
   }
@@ -131,14 +135,37 @@
     save();
     renderNoticeBar();
   }
-  // Coming back on a later day clears a stale silenced date.
-  function clearStaleNoticeSuppression(){
-    if(state.noticeSuppressedDate && !isNoticeSuppressed()){
-      state.noticeSuppressedDate = null;
-      save();
-      renderNoticeBar();
+  // Tell the user what the next-day revival did, when it did
+  // anything worth mentioning.
+  function tellNewDayRevival(info){
+    if(!info || !info.newDay) return;
+    if(!info.restored && !info.unchecked && !info.noticeCleared) return;
+    var parts = ["翌日になったので「" + info.store.name + "」を次回用に戻しました"];
+    if(info.restored) parts.push("今日だけ外した" + info.restored + "件も戻しました");
+    if(info.unchecked) parts.push("チェックは全部外しました");
+    if(info.noticeCleared) parts.push("他のリストのお知らせも出すように戻しました");
+    toast(parts.join("。") + "。", null, null, 5200);
+  }
+  // First open of a new day revives the store that opens first.
+  // Coming back to the front on a later day counts as opening it;
+  // staying open across midnight mid-shopping does not interrupt.
+  // The same check also drops a stale silenced-notice date.
+  function checkNewDayOnReturn(){
+    if(document.hidden) return null;
+    // Never revive underneath the completion celebration; closing
+    // it runs this check again.
+    if($("departure").classList.contains("open")) return null;
+    var info = L.applyNewDayIfNeeded(state);
+    if(info && info.changed){
+      if(info.newDay){
+        pendingSameName = null;
+        editingId = null; editingDraft = "";
+      }
       hideSameNamePrompt();
+      save(); render(); renderDeleted();
+      tellNewDayRevival(info);
     }
+    return info;
   }
 
   function render(){
@@ -368,29 +395,11 @@
       del.type = "button";
       del.className = "del";
       del.textContent = "×";
-      del.setAttribute("aria-label", item.text + " を削除");
+      del.title = "今日だけ外す／✕した品物へ移動";
+      del.setAttribute("aria-label",
+        item.text + " を外す（今日だけ外すか、✕した品物へ移動するか選べます）");
       del.addEventListener("click", function(){
-        var idx = list.indexOf(item);
-        if(idx < 0) return;
-        // Keep the item in the deleted list (persisted), remembering its
-        // neighbours so it can return to its original spot later.
-        var entry = {
-          id: item.id,
-          text: item.text,
-          done: item.done,
-          defaultIndex: validDefaultIndex(item.defaultIndex),
-          index: idx,
-          prevId: idx > 0 ? list[idx - 1].id : null,
-          nextId: idx < list.length - 1 ? list[idx + 1].id : null,
-          ord: (typeof item.ord === "number") ? item.ord : idx,
-          deletedAt: Date.now()
-        };
-        list.splice(idx, 1);
-        cur().deleted.push(entry);
-        save(); render();
-        toast("「" + item.text + "」を削除しました", "元に戻す", function(){
-          if(restoreDeletedEntry(entry)) toast("元に戻しました");
-        }, 6000);
+        openRemoveChoice(item, cur());
       });
 
       // 並びは 入れ替え目印 → 鉛筆 → ×。目印は長押し成立後にだけ現れ、
@@ -526,65 +535,63 @@
   }
 
   // ---------- deleted items ----------
-  // Restore one deleted entry to its original spot: just before the item
-  // that used to follow it, else just after the one that used to precede
-  // it, else at its old index (clamped). Returns false if it is no longer
+  // ✕ asks first: only for today （今日だけ外す（次回復活）), or into
+  // the ✕した品物 list until restored by hand. Both land in that
+  // list with the check taken off; the difference is the
+  // reviveNext flag. The sheet reads message, choices, then note.
+  function openRemoveChoice(item, store){
+    if(!store || store.items.indexOf(item) < 0) return;
+    hideToast();
+    hideSameNamePrompt();
+    var choose = function(reviveNext){
+      var entry = L.moveItemToDeleted(store, item, reviveNext);
+      closeSheet();
+      if(!entry) return;
+      if(editingId === item.id){ editingId = null; editingDraft = ""; }
+      save(); render(); renderDeleted();
+      toast(reviveNext
+        ? "「" + item.text + "」を今日だけ外しました（次回復活）"
+        : "「" + item.text + "」を✕した品物へ移動しました",
+        "元に戻す", function(){
+          if(restoreDeletedEntry(entry, store)) toast("元に戻しました");
+        }, 6000);
+    };
+    openSheet(
+      "「" + item.text + "」をどうしますか？",
+      "",
+      null,
+      [
+        { label:"今日だけ外す（次回復活）", primary:true,
+          className:"remove-choice-btn",
+          onClick:function(){ choose(true); } },
+        { label:"✕した品物へ移動", className:"remove-choice-btn",
+          onClick:function(){ choose(false); } },
+        { label:"もどる", className:"remove-choice-btn",
+          onClick:closeSheet }
+      ],
+      { note:"「今日だけ外す（次回復活）」にすると、✕した品物の一覧に「次回復活」と表示され、買い物完了のときか翌日最初に開いたときに、今開いている店のリストへ自動で戻ります。その日のうちに✕した品物の一覧から手動で戻すこともできます。「✕した品物へ移動」した品物は自動では戻りません。どちらも、✕した品物へ移すときにチェックは外れます。" }
+    );
+  }
+
+  // Restore one deleted entry to its original spot (see
+  // logic.js insertDeletedEntry). Returns false if it is no longer
   // in the deleted list (already restored or purged).
-  function restoreDeletedEntry(entry){
-    var di = cur().deleted.indexOf(entry);
-    if(di < 0) return false;
-    cur().deleted.splice(di, 1);
-    var list = cur().items;
-    var insertAt = -1;
-    if(typeof entry.ord === "number"){
-      // Slot back into the gap its position key left behind.
-      insertAt = list.length;
-      for(var k = 0; k < list.length; k++){
-        if(typeof list[k].ord === "number" && list[k].ord > entry.ord){
-          insertAt = k; break;
-        }
-      }
-    }
-    if(insertAt < 0 && entry.nextId){
-      for(var i = 0; i < list.length; i++){
-        if(list[i].id === entry.nextId){ insertAt = i; break; }
-      }
-    }
-    if(insertAt < 0 && entry.prevId){
-      for(var j = 0; j < list.length; j++){
-        if(list[j].id === entry.prevId){ insertAt = j + 1; break; }
-      }
-    }
-    if(insertAt < 0) insertAt = Math.min(entry.index, list.length);
-    // Keep the original position key when it still fits between the new
-    // neighbours; otherwise take a key between them so keys stay ordered.
-    var before = insertAt > 0 ? list[insertAt - 1].ord : null;
-    var after = insertAt < list.length ? list[insertAt].ord : null;
-    var ord = entry.ord;
-    if(typeof ord !== "number" ||
-       (typeof before === "number" && ord <= before) ||
-       (typeof after === "number" && ord >= after)){
-      if(typeof before === "number" && typeof after === "number") ord = (before + after) / 2;
-      else if(typeof before === "number") ord = before + 1;
-      else if(typeof after === "number") ord = after - 1;
-      else ord = 0;
-    }
-    list.splice(insertAt, 0, {
-      id: entry.id, text: entry.text, done: entry.done, ord: ord,
-      defaultIndex: validDefaultIndex(entry.defaultIndex)
-    });
-    // Make sure the restored item is actually visible.
-    if(entry.done) cur().hideDone = false;
+  function restoreDeletedEntry(entry, store){
+    store = store || cur();
+    if(!L.insertDeletedEntry(store, entry)) return false;
+    // Make sure a legacy checked entry is actually visible.
+    if(entry.done) store.hideDone = false;
     save(); render(); renderDeleted();
     return true;
   }
 
-  function formatDeletedAt(ts){
+  function formatDeletedAt(ts, reviveNext){
     if(!ts) return "";
     var d = new Date(ts);
     var hh = ("0" + d.getHours()).slice(-2);
     var mm = ("0" + d.getMinutes()).slice(-2);
-    return (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm + "に削除";
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm +
+      (reviveNext ? "に外しました" : "に削除");
   }
 
   // Deleted entries in the order the user chose:
@@ -626,7 +633,7 @@
     var ownerStore = cur();
     $("deletedTitle").textContent = "✕した品物（" + ownerStore.name + "）";
     $("deletedDesc").textContent =
-      "「" + ownerStore.name + "」で✕した品物です。「戻す」を押すと、消す前の位置に戻ります。ページを開き直しても、この一覧は残ります。";
+      "「" + ownerStore.name + "」で✕した品物です。「次回復活」は買い物完了か翌日最初に開いたときに自動で戻り、それ以外は自動では戻りません。「戻す」を押すと、消す前の位置に戻ります。ページを開き直しても、この一覧は残ります。";
     document.querySelectorAll(".deleted-sort-btn").forEach(function(b){
       b.setAttribute("aria-pressed",
         b.dataset.deletedSort === state.deletedSort ? "true" : "false");
@@ -648,6 +655,13 @@
     var duplicateRowCount = duplicateInfo.filter(function(info){
       return info.isDuplicate;
     }).length;
+    var reviveRowCount = entries.filter(function(entry){
+      return entry.reviveNext;
+    }).length;
+    if(reviveRowCount > 0){
+      $("deletedDesc").textContent +=
+        " 「次回復活」が" + reviveRowCount + "件あります。";
+    }
     if(duplicateRowCount > 0){
       $("deletedDesc").textContent +=
         " 色の付いた「重複」の行が" + duplicateRowCount + "件あります。";
@@ -665,19 +679,34 @@
           info.inDeletedCount + "件あります";
       }
 
+      var isRevive = !!entry.reviveNext;
       var row = document.createElement("div");
-      row.className = "deleted-row" + (info.isDuplicate ? " duplicate" : "");
+      row.className = "deleted-row" +
+        (isRevive ? " revive-next" : "") +
+        (info.isDuplicate ? " duplicate" : "");
 
       var main = document.createElement("div");
       main.className = "deleted-main";
       var text = document.createElement("div");
-      text.className = "deleted-text" + (info.isDuplicate ? " has-badges" : "");
-      if(info.isDuplicate){
-        var badge = document.createElement("span");
-        badge.className = "duplicate-badge";
-        badge.textContent = "重複";
-        badge.title = duplicateNote;
-        text.appendChild(badge);
+      text.className = "deleted-text" +
+        ((isRevive || info.isDuplicate) ? " has-badges" : "");
+      if(isRevive || info.isDuplicate){
+        // 「次回復活」 and 「重複」 can both apply to one row.
+        if(isRevive){
+          var reviveBadge = document.createElement("span");
+          reviveBadge.className = "revive-badge";
+          reviveBadge.textContent = "次回復活";
+          reviveBadge.title =
+            "今日だけ外した品物です。買い物完了か翌日最初に開いたときに自動で戻ります";
+          text.appendChild(reviveBadge);
+        }
+        if(info.isDuplicate){
+          var badge = document.createElement("span");
+          badge.className = "duplicate-badge";
+          badge.textContent = "重複";
+          badge.title = duplicateNote;
+          text.appendChild(badge);
+        }
         var name = document.createElement("span");
         name.className = "deleted-name";
         name.textContent = entry.text;
@@ -688,7 +717,8 @@
       main.appendChild(text);
       var metaParts = [];
       if(duplicateNote) metaParts.push(duplicateNote);
-      var when = formatDeletedAt(entry.deletedAt);
+      if(isRevive) metaParts.push("買い物完了か翌日最初に開いたときに自動で戻ります");
+      var when = formatDeletedAt(entry.deletedAt, isRevive);
       if(when) metaParts.push(when);
       if(entry.done) metaParts.push("チェック済み");
       if(metaParts.length){
@@ -698,14 +728,16 @@
         main.appendChild(meta);
       }
 
-      var entryLabel = entry.text + (info.isDuplicate ? "（重複）" : "");
+      var entryLabel = entry.text +
+        (isRevive ? "（次回復活）" : "") +
+        (info.isDuplicate ? "（重複）" : "");
       var restoreBtn = document.createElement("button");
       restoreBtn.type = "button";
       restoreBtn.className = "restore-btn";
       restoreBtn.textContent = "戻す";
       restoreBtn.setAttribute("aria-label", entryLabel + " をリストに戻す");
       restoreBtn.addEventListener("click", function(){
-        if(restoreDeletedEntry(entry)){
+        if(restoreDeletedEntry(entry, ownerStore)){
           toast("「" + entry.text + "」を元の位置に戻しました");
         }
       });
@@ -769,8 +801,9 @@
     var count = cur().deleted.length;
     // Newest first: each entry's neighbours are then most likely to be
     // back in place, so adjacent deletions return in the right order.
-    cur().deleted.slice().reverse().forEach(function(entry){
-      restoreDeletedEntry(entry);
+    var ownerStore = cur();
+    ownerStore.deleted.slice().reverse().forEach(function(entry){
+      restoreDeletedEntry(entry, ownerStore);
     });
     closeDeleted();
     toast(count + "件をリストに戻しました");
@@ -833,10 +866,32 @@
     }
   }
   function openDeparture(){
-    var list = currentList();
+    var store = cur();
+    var list = store.items;
     if(list.length === 0 || !list.every(function(it){ return it.done; })) return;
-    $("departureSub").textContent =
-      list.length + "個の品物、全部そろったよ。おつかれさま！";
+    var boughtCount = list.length;
+    var wasSuppressed = isNoticeSuppressed();
+    hideSameNamePrompt();
+    hideToast();
+    // The shopping-completion action itself — reached by checking
+    // the last item or by pressing the completion banner — puts
+    // this store back for next time right away: 今日だけ外した品物
+    // return, checks come off, today's silenced notice is cleared.
+    // Other stores and plain ✕した品物 stay as they are. The
+    // celebration plays over the fresh list, and its message says
+    // what already happened.
+    var info = L.reviveStoreForNextTime(state, store);
+    editingId = null; editingDraft = "";
+    save(); render(); renderDeleted();
+    var sub = boughtCount + "個の品物、全部そろったよ。おつかれさま！";
+    sub += "次回用にチェックを全部外しました。";
+    if(info.restored){
+      sub += "今日だけ外した" + info.restored + "件も戻しました。";
+    }
+    if(wasSuppressed){
+      sub += "他のリストのお知らせも出すように戻しました。";
+    }
+    $("departureSub").textContent = sub;
     launchConfetti();
     $("departure").classList.add("open");
     document.body.style.overflow = "hidden";
@@ -848,6 +903,9 @@
     $("departure").classList.remove("open");
     document.body.style.overflow = "";
     $("confetti").innerHTML = "";
+    // A new day that arrived while the celebration was open is
+    // applied now; it clears any pending same-name question.
+    if(wasOpen) checkNewDayOnReturn();
     if(wasOpen && pendingSameName){
       var pending = pendingSameName;
       pendingSameName = null;
@@ -1453,16 +1511,19 @@
 
   // actions
   $("resetBtn").addEventListener("click", function(){
-    currentList().forEach(function(it){ it.done = false; });
-    // 「次回用に全部外す」 also brings the same-name notice back.
+    // 「次回用に全部外す」 is a shopping-completion action too:
+    // this store's 今日だけ外した品物 return, its checks come off,
+    // and the same-name notice comes back. Other stores stay.
     var wasSuppressed = isNoticeSuppressed();
-    state.noticeSuppressedDate = null;
+    var info = L.reviveStoreForNextTime(state, cur());
+    editingId = null; editingDraft = "";
     pendingSameName = null;
     hideSameNamePrompt();
-    save(); render();
-    toast(wasSuppressed
-      ? "次回用にチェックを全部外し、他のリストのお知らせも出すように戻しました"
-      : "次回用にチェックを全部外しました");
+    save(); render(); renderDeleted();
+    var parts = ["次回用にチェックを全部外しました"];
+    if(info.restored) parts.push("今日だけ外した" + info.restored + "件も戻しました");
+    if(wasSuppressed) parts.push("他のリストのお知らせも出すように戻しました");
+    toast(parts.join("。") + "。");
   });
   $("hideBtn").addEventListener("click", function(){
     cur().hideDone = !cur().hideDone;
@@ -1471,10 +1532,13 @@
 
   // ---------- sheet (modal) ----------
   var overlay = $("overlay");
-  function openSheet(title, text, areaValue, buttons){
+  // Sheet layout: title (the message), text, choices, then an
+  // optional note under the choices (options.note).
+  function openSheet(title, text, areaValue, buttons, options){
     hideToast();
     $("sheetTitle").textContent = title;
     $("sheetText").textContent = text;
+    $("sheetText").hidden = !text;
     var area = $("sheetArea");
     if(areaValue === null){ area.hidden = true; area.value = ""; }
     else { area.hidden = false; area.value = areaValue; }
@@ -1483,12 +1547,22 @@
     buttons.forEach(function(b){
       var btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn" + (b.primary ? " primary" : "");
+      btn.className = "btn" + (b.primary ? " primary" : "") +
+        (b.className ? " " + b.className : "");
       btn.textContent = b.label;
       btn.addEventListener("click", b.onClick);
       row.appendChild(btn);
     });
+    var note = $("sheetNote");
+    if(options && options.note){
+      note.textContent = options.note;
+      note.hidden = false;
+    } else {
+      note.textContent = "";
+      note.hidden = true;
+    }
     overlay.classList.add("open");
+    $("sheetTitle").focus();
   }
   function closeSheet(){ overlay.classList.remove("open"); }
   overlay.addEventListener("click", function(e){ if(e.target === overlay) closeSheet(); });
@@ -1536,7 +1610,7 @@
     var data = JSON.stringify(state, null, 2);
     openSheet(
       "すべての店をまとめて保存",
-      "すべての店をまとめて保存します（各店の品物・順番・色・✕した品物、現在の店、テーマも含みます）。コピーしてメモに貼るか、ファイルで保存してください。ファイル名には保存した日時が付きます。別の端末では「読込」に貼り付ければ移せます。",
+      "すべての店をまとめて保存します（各店の品物・順番・色・✕した品物（次回復活を含む）、現在の店、テーマも含みます）。コピーしてメモに貼るか、ファイルで保存してください。ファイル名には保存した日時が付きます。別の端末では「読込」に貼り付ければ移せます。",
       data,
       [
         { label:"コピーする", primary:true, onClick:function(){
@@ -1571,7 +1645,7 @@
   $("importBtn").addEventListener("click", function(){
     openSheet(
       "リストの読込",
-      "保存したデータを貼り付けて「読み込む」を押してください。今のリストはすべて置き換わります。店分け前の古い形式のデータも、1店のリストとして読み込めます。",
+      "保存したデータを貼り付けて「読み込む」を押してください。今のリストはすべて置き換わります。店分け前の古い形式のデータも、1店のリストとして読み込めます。読み込んだ直後は、チェックや「次回復活」が勝手に戻ることはありません。",
       "",
       [
         { label:"読み込む", primary:true, onClick:function(){
@@ -1581,10 +1655,14 @@
             try{ parsed = sanitize(JSON.parse(raw)); }catch(e){}
             if(!parsed){ toast("読み込めませんでした。データを確認してね"); return; }
             state = parsed;
+            // Imported checks and 次回復活 entries stay exactly as
+            // backed up: record today so the import itself never
+            // triggers the next-day revival.
+            state.lastOpenedDate = L.todayKey();
             editingId = null; editingDraft = "";
             pendingSameName = null;
             hideSameNamePrompt();
-            save(); render(); closeSheet();
+            save(); render(); renderDeleted(); closeSheet();
             toast(state.stores.length > 1
               ? state.stores.length + "店のリストを読み込みました"
               : "リストを読み込みました");
@@ -1618,8 +1696,8 @@
     var initialItems = L.initialItemsForKind(kind);
     var text = initialItems
       ? "「" + store.name + "」のリストを初アクセス時の品物（" +
-        initialItems.length + "個）に戻します。この店の追加した品物とチェックは消えますが、✕した品物とほかの店のリストはそのまま残ります。"
-      : "「" + store.name + "」は自分で追加した店なので、初アクセス時の品物に戻すとこの店のリストは空になります。この店の品物とチェックは消えますが、✕した品物とほかの店のリストはそのまま残ります。";
+        initialItems.length + "個）に戻します。この店の追加した品物とチェックは消えますが、✕した品物（次回復活を含む）とほかの店のリストはそのまま残ります。"
+      : "「" + store.name + "」は自分で追加した店なので、初アクセス時の品物に戻すとこの店のリストは空になります。この店の品物とチェックは消えますが、✕した品物（次回復活を含む）とほかの店のリストはそのまま残ります。";
     openSheet(
       "初アクセス時の品物に戻す",
       text,
@@ -2763,14 +2841,20 @@
   }
   document.addEventListener("visibilitychange", function(){
     if(document.visibilityState === "visible"){
-      clearStaleNoticeSuppression();
+      checkNewDayOnReturn();
       checkForUpdate();
     }
   });
-  window.addEventListener("focus", clearStaleNoticeSuppression);
+  window.addEventListener("focus", checkNewDayOnReturn);
 
-
+  // First open of a new day revives only the store that opens
+  // first (the saved current store), before any おつかいQR store
+  // is added. Migrated data is settled in the same write.
+  var startupInfo = L.applyNewDayIfNeeded(state);
+  if(migratedOnLoad || (startupInfo && startupInfo.changed)) save();
   render();
+  renderDeleted();
+  tellNewDayRevival(startupInfo);
   handleOtsukaiHash();
   scheduleReorderDemoOnOpen();
   checkForUpdate();

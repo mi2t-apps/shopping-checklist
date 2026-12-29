@@ -9,10 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <script src="assets/theme.js"></script>
-<link rel="icon" href="icon-192.png" />
-<link rel="apple-touch-icon" href="icon-192.png" />
-<link rel="manifest" href="manifest.webmanifest" />
-<meta name="description" content="いつものお店で歩く順番に品物を並べて、一筆書きで回りながら買える、かわいいおかいものチェックリストです。" />
+<link rel="icon" href="data:," />
 <title>全部そろった！おかいものチェックリスト</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -93,16 +90,17 @@
 
 <div class="overlay" id="overlay">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
-    <h2 id="sheetTitle"></h2>
+    <h2 id="sheetTitle" tabindex="-1"></h2>
     <p id="sheetText"></p>
     <textarea id="sheetArea" hidden aria-label="リストのデータ"></textarea>
     <div class="row" id="sheetButtons"></div>
+    <p class="sheet-note" id="sheetNote" hidden></p>
   </div>
 </div>
 <div class="overlay" id="deletedOverlay">
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="deletedTitle">
     <h2 id="deletedTitle" tabindex="-1">✕した品物</h2>
-    <p id="deletedDesc">✕で消した品物です。「戻す」を押すと、消す前の位置に戻ります。ページを開き直しても、この一覧は残ります。</p>
+    <p id="deletedDesc">✕した品物です。「次回復活」は買い物完了か翌日最初に開いたときに自動で戻り、それ以外は自動では戻りません。「戻す」を押すと、消す前の位置に戻ります。ページを開き直しても、この一覧は残ります。</p>
     <div class="deleted-sort-row">
       <span class="deleted-sort-label" id="deletedSortLabel">並び順</span>
       <div class="deleted-sort" role="group" aria-labelledby="deletedSortLabel">
@@ -164,15 +162,15 @@
     <ul class="help-list">
       <li>
         <h3 class="help-heading help-c-main-pink">お店ごとに分ける</h3>
-        <p>初めて開くと「いつもの店」（36個の品物）と「100均」（10個の品物）があります。お店ごとにリストを分けられ、店名を長押しすると、店の名前の変更や店の削除、店の順番変更ができます。「初アクセス時の品物に戻す」は今のお店だけを最初の品物に戻し、自分で追加したお店は空に戻ります。ほかのお店と✕した品物は残ります。ほかのお店にも同じ品物があるときはお知らせし、「今日はこのお知らせを出さない」でその日は止められます。</p>
+        <p>初めて開くと「いつもの店」（36個の品物）と「100均」（10個の品物）があります。お店ごとにリストを分けられ、店名を長押しすると、店の名前の変更や店の削除、店の順番変更ができます。「初アクセス時の品物に戻す」は今のお店だけを最初の品物に戻し、自分で追加したお店は空に戻ります。ほかのお店と✕した品物は残ります。ほかのお店にも同じ品物があるときはお知らせし、「今日はこのお知らせを出さない」でその日は止められます。買い物完了か翌日になると、また出るようになります。</p>
       </li>
       <li>
         <h3 class="help-heading help-c-pink">歩く順に並べる</h3>
         <p>品物を長押しすると、品物をお店で通る順番に並び替えられます。この説明を閉じると、長押しの見本が1行で出るよ。</p>
       </li>
       <li>
-        <h3 class="help-heading help-c-mint">消しても戻せる</h3>
-        <p>✕した品物は、あとから戻せます。鉛筆マークを押すと、品物を編集することもできます。</p>
+        <h3 class="help-heading help-c-mint">今日だけ外す・消しても戻せる</h3>
+        <p>品物の✕を押すと、「今日だけ外す（次回復活）」か「✕した品物へ移動」かを選べます。今日だけ外した品物は✕した品物の一覧に「次回復活」と表示され、買い物完了のとき（全部チェックしたとき、完了表示や「次回用に全部外す」を押したとき）か翌日最初に開いたときに、今開いている店だけ自動で戻ってチェックも全部外れます。ほかの店はそのまま残ります。その日のうちに一覧から手動で戻すこともできます。「✕した品物へ移動」した品物は自動では戻りません。どちらも✕した品物へ移すときにチェックは外れるので、戻したときは未チェックです。鉛筆マークを押すと、品物を編集することもできます。</p>
       </li>
       <li>
         <h3 class="help-heading help-c-sky">おつかいQR</h3>
@@ -184,7 +182,7 @@
       </li>
       <li>
         <h3 class="help-heading help-c-main-pink">保存と読込</h3>
-        <p>「保存」を押すと、すべての店のリストをまとめて保存できます。保存したファイルは、機種変更やバックアップに使えます。読込すると、今のリスト全体が保存した内容に置き換わります。</p>
+        <p>「保存」を押すと、✕した品物と「次回復活」も含めて、すべての店のリストをまとめて保存できます。保存したファイルは、機種変更やバックアップに使えます。読込すると、今のリスト全体が保存した内容に置き換わります。</p>
       </li>
     </ul>
     <p class="help-closing">品物を全部チェックできたら、気持ちよくお買い物完了だよ。</p>

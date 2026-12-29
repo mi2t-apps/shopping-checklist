@@ -11,8 +11,10 @@
  * Compatibility notes:
  * - Saved data keeps the version 2 shape and the same localStorage
  *   key. New fields (initialKind, initialKindsAssigned,
- *   noticeSuppressedDate) are optional extras an older version
- *   simply drops when it saves.
+ *   noticeSuppressedDate, lastOpenedDate, and each deleted entry's
+ *   reviveNext flag) are optional extras an older version simply
+ *   drops when it saves; the stores, items, order, checks, deleted
+ *   items, colors, and theme all survive that round trip.
  * - The reorder-demo record (the last app version whose demo was
  *   shown) lives under its own localStorage key, outside the main
  *   saved data and outside backups. An older version neither reads
@@ -34,7 +36,7 @@
   // Separate from STORAGE_KEY on purpose (see the note above).
   var DEMO_STORAGE_KEY = "zenbu-sorotta-okaimono-demo-v1";
   // 本番公開時は assets/version.json の version も同じ値に更新する。
-  var APP_VERSION = "2026.12.29.1";
+  var APP_VERSION = "2026.12.29.2";
 
   var DEFAULT_ITEMS = [
     "米",
@@ -241,7 +243,7 @@
     return current ? { lastSeenVersion: current } : null;
   }
 
-  function defaultState() {
+  function defaultState(now) {
     var usual = makeStore("いつもの店", makeInitialItems("usual"),
       [], false, "yamabuki", "usual");
     // 水色, so the two first stores are easy to tell apart.
@@ -251,6 +253,11 @@
       version: 2, theme: "light", lightThemeDefaultApplied: true,
       deletedSort: "default", reorderDemoSeen: false,
       noticeSuppressedDate: null, initialKindsAssigned: true,
+      // Last day the page was opened. A later day revives only the
+      // store that opens first that day. Sanitized old data keeps
+      // this null ("not recorded yet"), which never triggers a
+      // revival by itself; see sanitizeState / applyNewDayIfNeeded.
+      lastOpenedDate: todayKey(now),
       currentStoreId: usual.id,
       stores: [usual, hyakuen]
     };
@@ -306,7 +313,13 @@
         prevId: typeof it.prevId === "string" ? it.prevId : null,
         nextId: typeof it.nextId === "string" ? it.nextId : null,
         ord: (typeof it.ord === "number" && isFinite(it.ord)) ? it.ord : null,
-        deletedAt: (typeof it.deletedAt === "number" && isFinite(it.deletedAt)) ? it.deletedAt : 0
+        deletedAt: (typeof it.deletedAt === "number" && isFinite(it.deletedAt)) ? it.deletedAt : 0,
+        // 今日だけ外した品物（次回復活）. Old data has no flag: those
+        // entries are plain ✕した品物 and never revive by themselves.
+        // `done` is kept as saved here: entries already in the list
+        // are not bulk-unchecked by an update. Only newly moved
+        // entries start unchecked (see moveItemToDeleted).
+        reviveNext: !!it.reviveNext
       });
     });
     return deleted;
@@ -419,7 +432,7 @@
     } else {
       return null;
     }
-    var state = defaultState();
+    var state = defaultState(now);
     state.stores = stores;
     var wantedCurrent = idMap[raw.currentStoreId] || raw.currentStoreId;
     state.currentStoreId = stores.some(function (st) { return st.id === wantedCurrent; })
@@ -447,7 +460,177 @@
     state.noticeSuppressedDate =
       (suppressed && suppressed === todayKey(now)) ? suppressed : null;
     state.initialKindsAssigned = true;
+    // A missing or broken lastOpenedDate (old saved data / backup)
+    // stays null so the first open of this version just records
+    // today, without reviving or unchecking anything.
+    state.lastOpenedDate = validDateKey(raw.lastOpenedDate);
     return state;
+  }
+
+  // ----- 今日だけ外す（次回復活） -----
+  // Move one item into its store's deleted list, remembering its
+  // neighbours so it can return to its original spot later.
+  // reviveNext marks 今日だけ外す: it comes back by itself at
+  // shopping completion or on the next day's first open. Either
+  // way the check comes off as it moves, so a restored item is
+  // always unchecked. Returns the entry, or null if the item is
+  // not in the store.
+  function moveItemToDeleted(store, item, reviveNext, nowMs) {
+    if (!store || !item) return null;
+    var list = store.items;
+    var idx = list.indexOf(item);
+    if (idx < 0) return null;
+    var entry = {
+      id: item.id,
+      text: item.text,
+      done: false,
+      defaultIndex: validDefaultIndex(item.defaultIndex),
+      index: idx,
+      prevId: idx > 0 ? list[idx - 1].id : null,
+      nextId: idx < list.length - 1 ? list[idx + 1].id : null,
+      ord: (typeof item.ord === "number") ? item.ord : idx,
+      deletedAt: (typeof nowMs === "number" && isFinite(nowMs))
+        ? nowMs : Date.now(),
+      reviveNext: !!reviveNext
+    };
+    list.splice(idx, 1);
+    store.deleted.push(entry);
+    return entry;
+  }
+
+  // Insert one deleted entry back into its store at its original
+  // spot: the gap its position key left, else just before the item
+  // that used to follow it, else just after the one that used to
+  // precede it, else at its old index (clamped). Pure state change;
+  // callers save and render. Returns false if it is no longer in
+  // the deleted list. The entry's saved check state is kept, which
+  // only matters for entries saved by older versions: newly moved
+  // entries are already unchecked.
+  function insertDeletedEntry(store, entry) {
+    if (!store || !entry) return false;
+    var di = store.deleted.indexOf(entry);
+    if (di < 0) return false;
+    store.deleted.splice(di, 1);
+    var list = store.items;
+    var insertAt = -1;
+    if (typeof entry.ord === "number") {
+      insertAt = list.length;
+      for (var k = 0; k < list.length; k++) {
+        if (typeof list[k].ord === "number" && list[k].ord > entry.ord) {
+          insertAt = k; break;
+        }
+      }
+    }
+    if (insertAt < 0 && entry.nextId) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id === entry.nextId) { insertAt = i; break; }
+      }
+    }
+    if (insertAt < 0 && entry.prevId) {
+      for (var j = 0; j < list.length; j++) {
+        if (list[j].id === entry.prevId) { insertAt = j + 1; break; }
+      }
+    }
+    if (insertAt < 0) {
+      insertAt = Math.min(
+        (typeof entry.index === "number") ? entry.index : list.length,
+        list.length);
+    }
+    // Keep the original position key when it still fits between the
+    // new neighbours; otherwise take a key between them so keys
+    // stay ordered.
+    var before = insertAt > 0 ? list[insertAt - 1].ord : null;
+    var after = insertAt < list.length ? list[insertAt].ord : null;
+    var ord = entry.ord;
+    if (typeof ord !== "number" ||
+        (typeof before === "number" && ord <= before) ||
+        (typeof after === "number" && ord >= after)) {
+      if (typeof before === "number" && typeof after === "number") {
+        ord = (before + after) / 2;
+      } else if (typeof before === "number") ord = before + 1;
+      else if (typeof after === "number") ord = after - 1;
+      else ord = 0;
+    }
+    list.splice(insertAt, 0, {
+      id: entry.id, text: entry.text, done: !!entry.done, ord: ord,
+      defaultIndex: validDefaultIndex(entry.defaultIndex)
+    });
+    return true;
+  }
+
+  // Bring one store back for next time: 今日だけ外した品物 return,
+  // every check in that store comes off, and today's silenced
+  // same-name notice is cleared. Other stores and plain ✕した品物
+  // are left exactly as they are. Pure state change; callers save,
+  // render, and tell the user.
+  function reviveStoreForNextTime(state, store, now) {
+    var waiting = store.deleted.filter(function (entry) {
+      return entry.reviveNext;
+    });
+    var restored = 0;
+    // Newest first, like 全部戻す, so neighbours settle in order.
+    waiting.slice().reverse().forEach(function (entry) {
+      if (insertDeletedEntry(store, entry)) restored++;
+    });
+    var unchecked = store.items.filter(function (it) {
+      return it.done;
+    }).length;
+    store.items.forEach(function (it) { it.done = false; });
+    // Any recorded silenced date is cleared; on a new day it is
+    // yesterday's, which is exactly the expiry worth announcing.
+    var noticeCleared = !!(state && state.noticeSuppressedDate);
+    if (state) state.noticeSuppressedDate = null;
+    return { store: store, restored: restored, unchecked: unchecked,
+             noticeCleared: noticeCleared };
+  }
+
+  function currentStoreOf(state) {
+    if (!state || !Array.isArray(state.stores) || !state.stores.length) {
+      return null;
+    }
+    for (var i = 0; i < state.stores.length; i++) {
+      if (state.stores[i].id === state.currentStoreId) {
+        return state.stores[i];
+      }
+    }
+    return state.stores[0];
+  }
+
+  // A new day revives only the store that opens first that day
+  // (the current store when the page loads or comes back to the
+  // front): its 今日だけ外した品物 return and its checks all come
+  // off. Switching stores later that day revives nothing, because
+  // lastOpenedDate is already today; other stores keep their
+  // checks and their 今日だけ外した品物. Old data with no recorded
+  // day (or a future day from a moved clock) just records today
+  // and revives nothing. Returns null when nothing changed, else
+  // { changed:true, newDay:boolean, ... } for the caller to save,
+  // render, and announce.
+  function applyNewDayIfNeeded(state, now) {
+    if (!state || !currentStoreOf(state)) return null;
+    var today = todayKey(now);
+    var last = validDateKey(state.lastOpenedDate);
+    if (last === today) {
+      // Still drop a stale silence (clock moved, imported backup).
+      if (state.noticeSuppressedDate &&
+          state.noticeSuppressedDate !== today) {
+        state.noticeSuppressedDate = null;
+        return { changed: true, newDay: false };
+      }
+      return null;
+    }
+    state.lastOpenedDate = today;
+    if (!last || last > today) {
+      if (state.noticeSuppressedDate &&
+          state.noticeSuppressedDate !== today) {
+        state.noticeSuppressedDate = null;
+      }
+      return { changed: true, newDay: false };
+    }
+    var info = reviveStoreForNextTime(state, currentStoreOf(state), now);
+    info.changed = true;
+    info.newDay = true;
+    return info;
   }
 
   // Duplicates to flag in the ✕した品物 list: a deleted name that is
@@ -634,6 +817,10 @@
     demoStateForVersion: demoStateForVersion,
     defaultState: defaultState,
     sanitizeState: sanitizeState,
+    moveItemToDeleted: moveItemToDeleted,
+    insertDeletedEntry: insertDeletedEntry,
+    reviveStoreForNextTime: reviveStoreForNextTime,
+    applyNewDayIfNeeded: applyNewDayIfNeeded,
     duplicateInfoForDeleted: duplicateInfoForDeleted,
     charCount: charCount,
     encodeOtsukaiData: encodeOtsukaiData,
